@@ -21,6 +21,7 @@ def locate(pattern, *, button=False):
         except (subprocess.SubprocessError, ET.ParseError):
             time.sleep(.5)
             continue
+        candidates = []
         for node in tree.iter('node'):
             attrs = node.attrib
             if attrs.get('package') != 'com.warqna.warqna_mobile':
@@ -32,7 +33,11 @@ def locate(pattern, *, button=False):
                 continue
             bounds = list(map(int, re.findall(r'\d+', attrs.get('bounds', ''))))
             if len(bounds) == 4 and bounds[2] > bounds[0] and bounds[3] > bounds[1]:
-                return (bounds[0] + bounds[2]) // 2, (bounds[1] + bounds[3]) // 2
+                x1, y1, x2, y2 = bounds
+                candidates.append(((x2 - x1) * (y2 - y1), (x1 + x2) // 2, (y1 + y2) // 2))
+        if candidates:
+            # The game card and the family filter can share a spoken label.
+            return max(candidates)[1:]
         time.sleep(.4)
     raise RuntimeError('Guest screen control was unavailable: ' + pattern)
 
@@ -58,6 +63,9 @@ if __name__ == '__main__':
     capture('guest-home', 'بطولات ورقنا الكبرى|شارك الآن|عالم ورقنا|Warqnaa Blue|Warqnaa Grand|Join now', dest)
     tap(r'^\s*(?:الألعاب|Games)(?:[.\s]|$)')
     capture('game-library', 'ابحث عن لعبة|جميع الألعاب|Search games|All games', dest)
+    # The compact home has game cards without the catalogue's same-name family chips.
+    tap(r'^\s*(?:الرئيسية|Home)(?:[.\s]|$)')
+    locate('بطولات ورقنا الكبرى|شارك الآن|Warqnaa Grand|Join now')
     tap(r'^\s*(?:طرنيب\s+طرنيب|Tarneeb\s+Tarneeb|طرنيب|Tarneeb)\s*$')
     capture('tarneeb-lobby', 'مباراة ودية|أدوات الغرفة|Friendly match|Room tools', dest)
     tap(r'^\s*(?:العب الآن|Play now)\s*$')
