@@ -1,0 +1,62 @@
+"""Capture guest screens from the installed release APK on the CI emulator."""
+from pathlib import Path
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+
+def adb(*args):
+    return subprocess.check_output(['adb', *args], timeout=15)
+
+
+def locate(pattern, *, button=False):
+    deadline = time.monotonic() + 32
+    while time.monotonic() < deadline:
+        try:
+            adb('shell', 'rm', '-f', '/sdcard/warqnaa-review.xml')
+            adb('shell', 'uiautomator', 'dump', '/sdcard/warqnaa-review.xml')
+            tree = ET.fromstring(adb('exec-out', 'cat', '/sdcard/warqnaa-review.xml'))
+        except (subprocess.SubprocessError, ET.ParseError):
+            time.sleep(.5)
+            continue
+        for node in tree.iter('node'):
+            attrs = node.attrib
+            if attrs.get('package') != 'com.warqna.warqna_mobile':
+                continue
+            if button and (attrs.get('clickable') != 'true' or attrs.get('checkable') == 'true'):
+                continue
+            label = attrs.get('content-desc', '') + ' ' + attrs.get('text', '')
+            if not re.search(pattern, label, re.I):
+                continue
+            bounds = list(map(int, re.findall(r'\d+', attrs.get('bounds', ''))))
+            if len(bounds) == 4 and bounds[2] > bounds[0] and bounds[3] > bounds[1]:
+                return (bounds[0] + bounds[2]) // 2, (bounds[1] + bounds[3]) // 2
+        time.sleep(.4)
+    raise RuntimeError('Guest screen control was unavailable: ' + pattern)
+
+
+def tap(pattern):
+    x, y = locate(pattern, button=True)
+    adb('shell', 'input', 'tap', str(x), str(y))
+
+
+def capture(name, marker, dest):
+    locate(marker)
+    time.sleep(.6)
+    data = adb('exec-out', 'screencap', '-p')
+    if not data.startswith(b'\x89PNG\r\n\x1a\n') or len(data) < 8192:
+        raise RuntimeError('No usable frame for ' + name)
+    (dest / (name + '.png')).write_bytes(data)
+
+
+if __name__ == '__main__':
+    dest = Path(sys.argv[1])
+    dest.mkdir(parents=True, exist_ok=True)
+    tap('اللعب دون حساب|(?:try|play) without an account|try offline|play as guest')
+    capture('guest-home', 'عالم ورقنا|ابدأ اللعب الآن|Warqnaa Blue|Play now', dest)
+    tap(r'^\s*(?:الألعاب|Games)(?:[.\s]|$)')
+    capture('game-library', 'ابحث عن لعبة|جميع الألعاب|Search games|All games', dest)
+    tap(r'^\s*(?:طرنيب\s+طرنيب|Tarneeb\s+Tarneeb|طرنيب|Tarneeb)\s*$')
+    capture('tarneeb-lobby', 'مباراة ودية|أدوات الغرفة|Friendly match|Room tools', dest)

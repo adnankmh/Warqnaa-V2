@@ -10,6 +10,14 @@ void main(){
     final full=List.filled(500,'a').join();
     expect(appendExpressionR291(full,'👋'),full);
   });
+  test('Phrase search accepts either language, Arabic spelling and emoji', () {
+    expect(matchesChatPhrase(chatPhrasesR291[5], 'شكرا'), isTrue);
+    expect(matchesChatPhrase(chatPhrasesR291[3], 'اسرع'), isTrue);
+    expect(matchesChatPhrase(chatPhrasesR291[0], 'PEACE عليكم'), isTrue);
+    expect(matchesChatPhrase(chatPhrasesR291[1], '🤝'), isTrue);
+    expect(matchesChatPhrase(chatPhrasesR291[0], 'hello'), isFalse);
+  });
+
   test('R292 recognizes exact catalog phrases only',(){
     expect(phraseForMessageR292('👋 السلام عليكم'),('السلام عليكم','ar'));
     expect(phraseForMessageR292('⏩ Please hurry up'),('Please hurry up','en'));

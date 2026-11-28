@@ -240,7 +240,9 @@ jobs:
           ram-size: 2048M
           disable-animations: true
           working-directory: flutter_app
-          script: bash ../tools/android_emulator_smoke.sh "build/app/outputs/flutter-apk/warqna-v${{ steps.release.outputs.build }}-safe.apk" "build/emulator-evidence"
+          script: |
+            bash ../tools/android_emulator_smoke.sh "build/app/outputs/flutter-apk/warqna-v${{ steps.release.outputs.build }}-safe.apk" "build/emulator-evidence"
+            python3 ../tools/android_guest_screens.py "build/emulator-evidence/guest"
 
       - name: Upload Android emulator evidence
         if: always()

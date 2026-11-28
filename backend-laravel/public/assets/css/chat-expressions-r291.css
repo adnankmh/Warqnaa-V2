@@ -20,3 +20,6 @@
 @keyframes wq-exp-wave{0%,100%{transform:rotate(0)}25%{transform:rotate(-18deg)}75%{transform:rotate(18deg)}}
 @keyframes wq-exp-spin{0%,100%{transform:rotate(0)}50%{transform:rotate(180deg)}}
 @media(prefers-reduced-motion:reduce){.wq-motion{animation:none!important}}
+
+#wq-phrase-search:not([hidden]){display:grid;gap:4px;margin-block:8px}
+#wq-phrase-search input{width:100%;min-height:44px;border:1px solid #75b7ef;border-radius:8px;background:#0b213c;color:#fff;padding:8px}

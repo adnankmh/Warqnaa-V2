@@ -50,7 +50,11 @@
  function button(label,action,cls=''){
    const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=label;b.addEventListener('click',action);return b;
  }
+ const searchBox = document.getElementById('wq-phrase-search');
+ const searchInput = searchBox.querySelector('input');
+ const normalize = value => value.toLowerCase().replace(/[\u064b-\u065f\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').trim();
  function render(tab){
+   searchBox.hidden = tab !== 'voice';
    grid.replaceChildren();
    host.querySelectorAll('[data-exp-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.expTab===tab)));
    if(tab==='animated'){
@@ -60,14 +64,23 @@
        const glyph=document.createElement('span');glyph.className='wq-motion wq-motion-'+motion;glyph.textContent=symbol;glyph.setAttribute('aria-hidden','true');item.append(glyph);grid.append(item);
      }
    }else{
+     const terms = normalize(searchInput.value).split(/\s+/);
      for(const [symbol,a,b] of phrases){
+       const searchable = normalize([symbol,a,b].join(' '));
+       if (!terms.every(term => searchable.includes(term))) continue;
        const text=tr(a,b),row=document.createElement('div');row.className='wq-exp-phrase';
        row.append(button(symbol+' '+text,()=>insert(symbol+' '+text),'wq-exp-insert'));
        const play=button('🔊',()=>speech(text,ar()?'ar':'en'),'wq-exp-play');play.setAttribute('aria-label',tr('استمع: ','Listen: ')+text);
        row.append(play);grid.append(row);
      }
+     if (!grid.childElementCount) {
+       const empty = document.createElement('p');
+       empty.textContent = tr('لا توجد عبارة مطابقة','No matching phrases');
+       grid.append(empty);
+     }
    }
  }
+ searchInput.addEventListener('input', () => render('voice'));
  host.querySelectorAll('[data-exp-tab]').forEach(b=>b.addEventListener('click',()=>render(b.dataset.expTab)));
  render('animated');
  // Received messages use the existing authorized chat path. Recognize only exact catalog text.

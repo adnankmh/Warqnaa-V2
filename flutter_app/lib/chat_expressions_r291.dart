@@ -30,6 +30,17 @@ const chatPhrasesR291 = <(String,String,String)>[
   ('🙌','هيا نلعب','Let us play'),
 ];
 
+String normalizePhraseSearch(String value) => value.toLowerCase()
+    .replaceAll(RegExp(r'[\u064B-\u065F\u0670\u0640]'), '')
+    .replaceAll(RegExp('[أإآٱ]'), 'ا')
+    .trim();
+
+bool matchesChatPhrase((String, String, String) phrase, String query) {
+  final terms = normalizePhraseSearch(query).split(RegExp(r'\s+'));
+  final searchable = normalizePhraseSearch('${phrase.$1} ${phrase.$2} ${phrase.$3}');
+  return terms.every(searchable.contains);
+}
+
 /// Match only known catalog messages, never arbitrary player text.
 (String,String)? phraseForMessageR292(String message) {
   final body=message.trim();
@@ -71,6 +82,13 @@ class ChatExpressionsR291 extends StatefulWidget {
 
 class _ChatExpressionsR291State extends State<ChatExpressionsR291> {
   int tab=0;
+  final phraseSearch = TextEditingController();
+
+  @override
+  void dispose() {
+    phraseSearch.dispose();
+    super.dispose();
+  }
   bool get ar=>widget.locale=='ar';
   void pick(String value){
     if(widget.soundEnabled)AppSounds.fire('emoji');
@@ -82,6 +100,9 @@ class _ChatExpressionsR291State extends State<ChatExpressionsR291> {
     final height=MediaQuery.sizeOf(context).height;
     final labels=[ar?'متحركة':'Animated',ar?'عبارات':'Phrases',...widget.groups.map((g)=>g.$1)];
     final glyphs=tab==0?animatedExpressionsR291:tab==1?const <String>[]:widget.groups[tab-2].$2;
+    final phrases = chatPhrasesR291.indexed
+        .where((entry) => matchesChatPhrase(entry.$2, phraseSearch.text))
+        .toList(growable: false);
     return Directionality(
       textDirection:ar?TextDirection.rtl:TextDirection.ltr,
       child:SizedBox(
@@ -98,21 +119,42 @@ class _ChatExpressionsR291State extends State<ChatExpressionsR291> {
             itemBuilder:(_,i)=>ChoiceChip(key:ValueKey('r291-expression-tab-$i'),label:Text(labels[i]),selected:tab==i,onSelected:(_)=>setState(()=>tab=i)),
           )),
           Expanded(child:tab==1
-            ? ListView.builder(
-              key:const ValueKey('r291-phrase-list'),padding:const EdgeInsets.symmetric(horizontal:12),
-              itemCount:chatPhrasesR291.length,itemBuilder:(_,i){
-                final (glyph,a,b)=chatPhrasesR291[i];final text=ar?a:b;
-                return ListTile(
-                  key:ValueKey('r291-phrase-$i'),
-                  leading:Text(glyph,style:const TextStyle(fontSize:26)),
-                  title:Text(text),
-                  trailing:PhraseSpeakButtonR292(
-                    phrase:text,language:ar?'ar':'en',locale:widget.locale,
-                    soundEnabled:widget.soundEnabled,
+            ? ListView(
+                key: const ValueKey('r291-phrase-list'),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                children: [
+                  TextField(
+                    key: const ValueKey('phrase-search'),
+                    controller: phraseSearch,
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      labelText: ar ? 'ابحث عن عبارة' : 'Search phrases',
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon: phraseSearch.text.isEmpty ? null : IconButton(
+                        tooltip: ar ? 'مسح البحث' : 'Clear search',
+                        onPressed: () => setState(phraseSearch.clear),
+                        icon: const Icon(Icons.close),
+                      ),
+                    ),
                   ),
-                  onTap:()=>pick('$glyph $text'),
-                );
-              })
+                  if (phrases.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Text(ar ? 'لا توجد عبارة مطابقة' : 'No matching phrases'),
+                    ),
+                  for (final (index, (glyph, arabic, english)) in phrases)
+                    ListTile(
+                      key: ValueKey('r291-phrase-$index'),
+                      leading: Text(glyph, style: const TextStyle(fontSize: 26)),
+                      title: Text(ar ? arabic : english),
+                      trailing: PhraseSpeakButtonR292(
+                        phrase: ar ? arabic : english, language: ar ? 'ar' : 'en',
+                        locale: widget.locale, soundEnabled: widget.soundEnabled,
+                      ),
+                      onTap: () => pick('$glyph ${ar ? arabic : english}'),
+                    ),
+                ],
+              )
             : GridView.builder(
               key:ValueKey('r291-glyph-grid-$tab'),padding:const EdgeInsets.all(10),
               gridDelegate:const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent:74,crossAxisSpacing:6,mainAxisSpacing:6),
