@@ -3795,6 +3795,7 @@ class GamesPage extends StatefulWidget {
 class _GamesPageState extends State<GamesPage> {
   String query = '';
   String family = 'all';
+  bool favoritesOnly = false;
   final searchController = TextEditingController();
 
   @override
@@ -3805,14 +3806,20 @@ class _GamesPageState extends State<GamesPage> {
 
   void clearFilters() {
     searchController.clear();
-    setState(() { query = ''; family = 'all'; });
+    setState(() {
+      query = '';
+      family = 'all';
+      favoritesOnly = false;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final lang = widget.controller.localeCode;
     final ar = lang == 'ar';
-    final visible = customerGamesR101.where((g) =>
+    final catalogue = customerGamesR101;
+    final pool = favoritesOnly ? widget.controller.homeGames : catalogue;
+    final visible = pool.where((g) =>
       matchesGameSearchR36(g, query, family: family)).toList(growable: false);
     final families = <(String, String)>[
       ('all', ar ? 'جميع الألعاب' : 'All games'),
@@ -3825,55 +3832,85 @@ class _GamesPageState extends State<GamesPage> {
     return ListView(
       padding: const EdgeInsets.all(13),
       children: [
-        SectionTitle(
-          title: L.t(lang, 'games'),
-          action: '+ ${L.t(lang, 'createRoom')}',
-          onTap: () => showCreateRoom(context, widget.controller, customerGamesR101[1]),
-        ),
-        const SizedBox(height: 10),
-        TextField(
-          key: const ValueKey('r36-game-search'),
-          controller: searchController,
-          onChanged: (value) => setState(() => query = value),
-          decoration: InputDecoration(
-            hintText: L.t(lang, 'search'),
-            prefixIcon: const Icon(Icons.search),
-            suffixIcon: query.isEmpty ? null : IconButton(
-              tooltip: ar ? 'مسح البحث' : 'Clear search',
-              onPressed: () {
-                searchController.clear();
-                setState(() => query = '');
-              },
-              icon: const Icon(Icons.close_rounded),
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(children: <Widget>[
-            for (final entry in families) Padding(
-              padding: const EdgeInsetsDirectional.only(end: 7),
-              child: ChoiceChip(
-                key: ValueKey('r36-family-${entry.$1}'),
-                label: Text(entry.$2),
-                selected: family == entry.$1,
-                selectedColor: R35ReferenceColors.gold,
-                labelStyle: TextStyle(color: family == entry.$1 ? R35ReferenceColors.navy : null),
-                onSelected: (_) => setState(() => family = entry.$1),
+        R35ReferencePanel(
+          title: ar ? 'مكتبة الألعاب' : 'Game library',
+          icon: Icons.style_rounded,
+          actionLabel: '+ ${L.t(lang, 'createRoom')}',
+          onAction: () => showCreateRoom(context, widget.controller, customerGamesR101[1]),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            TextField(
+              key: const ValueKey('r36-game-search'),
+              controller: searchController,
+              onChanged: (value) => setState(() => query = value),
+              style: const TextStyle(color: R35ReferenceColors.navy),
+              decoration: InputDecoration(
+                hintText: L.t(lang, 'search'),
+                hintStyle: const TextStyle(color: Color(0xff375570)),
+                filled: true,
+                fillColor: const Color(0xfff2f8ff),
+                prefixIcon: const Icon(Icons.search, color: R35ReferenceColors.navy),
+                suffixIcon: query.isEmpty ? null : IconButton(
+                  tooltip: ar ? 'مسح البحث' : 'Clear search',
+                  onPressed: () {
+                    searchController.clear();
+                    setState(() => query = '');
+                  },
+                  icon: const Icon(Icons.close_rounded, color: R35ReferenceColors.navy),
+                ),
               ),
             ),
+            const SizedBox(height: 8),
+            Wrap(spacing: 6, runSpacing: 2, children: [
+              for (final entry in families)
+                ChoiceChip(
+                  key: ValueKey('r36-family-${entry.$1}'),
+                  label: Text(entry.$2),
+                  selected: family == entry.$1,
+                  backgroundColor: R35ReferenceColors.navy,
+                  selectedColor: R35ReferenceColors.gold,
+                  checkmarkColor: R35ReferenceColors.navy,
+                  labelStyle: TextStyle(
+                    color: family == entry.$1 ? R35ReferenceColors.navy : Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  onSelected: (_) => setState(() => family = entry.$1),
+                ),
+            ]),
           ]),
         ),
         const SizedBox(height: 8),
-        Semantics(
-          liveRegion: true,
-          child: Text(ar ? 'النتائج: ${visible.length} / ${customerGamesR101.length}'
-                        : 'Results: ${visible.length} / ${customerGamesR101.length}',
-            key: const ValueKey('r36-game-results'),
-            style: const TextStyle(fontWeight: FontWeight.w700)),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          children: [
+            Semantics(
+              liveRegion: true,
+              child: Text(ar ? 'النتائج: ${visible.length} / ${pool.length}'
+                            : 'Results: ${visible.length} / ${pool.length}',
+                key: const ValueKey('r36-game-results'),
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w700)),
+            ),
+            Wrap(spacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              FilterChip(
+                key: const ValueKey('library-favorites'),
+                avatar: const Icon(Icons.star_rounded, size: 18),
+                label: Text(ar ? 'المفضلة' : 'Favorites'),
+                selected: favoritesOnly,
+                onSelected: (value) => setState(() => favoritesOnly = value),
+              ),
+              IconButton(
+                tooltip: ar ? 'تعديل الألعاب المفضلة' : 'Edit favorite games',
+                icon: const Icon(Icons.tune_rounded),
+                onPressed: () async {
+                  await showHomeGamesSelector(context, widget.controller);
+                  if (mounted) setState(() {});
+                },
+              ),
+            ]),
+          ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
         if (visible.isEmpty) PremiumPanel(
           child: Column(children: <Widget>[
             const Icon(Icons.search_off_rounded, size: 38, color: R35ReferenceColors.paleGold),
@@ -3888,20 +3925,24 @@ class _GamesPageState extends State<GamesPage> {
           ]),
         ),
         LayoutBuilder(builder: (context, constraints) {
-          final columns = constraints.maxWidth < 430 ? 2 : constraints.maxWidth < 850 ? 3 : 4;
+          final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
+          final targetWidth = (constraints.maxWidth < 430 ? 136.0 : 164.0) * textScale.clamp(1.0, 1.6);
+          final columns = ((constraints.maxWidth + 10) / (targetWidth + 10)).floor().clamp(1, 6).toInt();
+          final cardWidth = (constraints.maxWidth - (columns - 1) * 10) / columns;
           return GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: columns,
-              crossAxisSpacing: 8,
-              mainAxisSpacing: 8,
-              childAspectRatio: columns == 2 ? .92 : .82,
+              crossAxisSpacing: 10,
+              mainAxisSpacing: 10,
+              mainAxisExtent: cardWidth.clamp(96.0, 176.0).toDouble() + R35ArtGameCard.labelHeight(context),
             ),
             itemCount: visible.length,
             itemBuilder: (_, i) => R35ArtGameCard(
               game: visible[i],
               locale: lang,
+              favorite: widget.controller.homeGameIds.contains(visible[i].id),
               onTap: () => showGameLobby(context, widget.controller, visible[i]),
             ),
           );

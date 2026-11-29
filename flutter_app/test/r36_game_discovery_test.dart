@@ -39,4 +39,38 @@ void main() {
     expect(find.text('النتائج: 12 / 12'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('Saved favorites lead the home grid and filter the library in both languages', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = AppController();
+    addTearDown(controller.dispose);
+    controller.homeGameIds
+      ..clear()
+      ..addAll(['trix_partner', 'tarneeb']);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(
+      child: R51FeaturedGamesAndTournaments(controller: controller, onTab: (_) {}),
+    ))));
+    final cards = tester.widgetList<R35ArtGameCard>(find.byType(R35ArtGameCard)).toList();
+    expect(cards.take(2).map((card) => card.game.id), ['trix_partner', 'tarneeb']);
+    expect(cards.where((card) => card.favorite), hasLength(2));
+
+    for (final lang in ['ar', 'en']) {
+      controller.localeCode = lang;
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: GamesPage(
+        key: ValueKey(lang), controller: controller,
+      ))));
+      await tester.tap(find.byKey(const ValueKey('library-favorites')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('r35-game-trix_partner')), findsOneWidget);
+      expect(find.byKey(const ValueKey('r35-game-hand')), findsNothing);
+      await tester.enterText(find.byKey(const ValueKey('r36-game-search')), 'طرنيب');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('r35-game-tarneeb')), findsOneWidget);
+      expect(find.byKey(const ValueKey('r35-game-trix_partner')), findsNothing);
+      expect(tester.takeException(), isNull);
+    }
+  });
 }
