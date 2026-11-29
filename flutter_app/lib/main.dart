@@ -9897,8 +9897,8 @@ void showGameLobby(BuildContext context, AppController controller, GameInfo game
                 ? 1
                 : constraints.maxWidth >= 640 ? 3 : 2;
             final cellWidth = (constraints.maxWidth - (columns - 1) * 8) / columns;
-            final tileHeight = (constraints.maxWidth < 350 ? 68.0 : 56.0)
-                + (textSize - 14).clamp(0, 80) * 2;
+            final tileHeight = constraints.maxWidth < 350 ? 68.0 : 56.0;
+            final scaledTileHeight = tileHeight + (textSize - 14).clamp(0, 80) * 2;
             return GridView.count(
               key: const ValueKey('r31-lobby-tools-grid'),
               shrinkWrap: true,
@@ -9906,7 +9906,7 @@ void showGameLobby(BuildContext context, AppController controller, GameInfo game
               crossAxisCount: columns,
               crossAxisSpacing: 8,
               mainAxisSpacing: 8,
-              childAspectRatio: cellWidth / tileHeight,
+              childAspectRatio: cellWidth / scaledTileHeight,
               children: [
                 _R31LobbyTool(icon: Icons.menu_book_rounded, label: L.t(controller.localeCode, 'rules'), onTap: () => showRules(context, controller.localeCode, game.id)),
                 _R31LobbyTool(icon: Icons.leaderboard_rounded, label: L.t(controller.localeCode, 'leaderboard'), onTap: () => showLeaderboard(context, controller)),
