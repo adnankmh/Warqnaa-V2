@@ -46,6 +46,34 @@ void main() {
     controller.dispose();
   });
 
+  testWidgets('Hand practice uses the selected seats and round limit', (tester) async {
+    final controller = AppController()..isAuthenticated = true;
+    final game = gamesCatalog.firstWhere((item) => item.id == 'hand');
+    await tester.pumpWidget(host(Scaffold(body: Builder(builder: (context) => TextButton(
+      onPressed: () => showGameLobby(context, controller, game),
+      child: const Text('Open Hand'),
+    ))), 'ar'));
+    await tester.tap(find.text('Open Hand'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('إعدادات التدريب'));
+    await tester.pumpAndSettle();
+    for (final key in ['quick-table-seats-3', 'quick-table-one-round', 'r36-play-now-hand']) {
+      final control = find.byKey(ValueKey(key));
+      await tester.ensureVisible(control);
+      await tester.tap(control);
+      await tester.pump();
+    }
+    await tester.pump(const Duration(seconds: 1));
+    final options = tester.widget<GameRoomPage>(find.byType(GameRoomPage)).options;
+    expect(options.playerCount, 3);
+    expect(options.botCount, 2);
+    expect(options.singleRound, isTrue);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 6));
+    controller.dispose();
+  });
+
   for (final id in ['tarneeb','syrian_tarneeb','tarneeb_400','trix','trix_partner','trix_complex','hand','hand_partner','saudi_hand','banakil','baloot','basra']) {
     testWidgets('visible play-now opens a live local $id table without a global navigator key', (tester) async {
       final controller = AppController()..isAuthenticated=true;

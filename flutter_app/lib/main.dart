@@ -9807,8 +9807,8 @@ void showGameLobby(BuildContext context, AppController controller, GameInfo game
           icon: Icons.style_rounded,
           title: L.t(controller.localeCode, game.id),
           subtitle: ar
-              ? (controller.serverConnected ? 'اختر طريقة اللعب وادخل إلى طاولة ورقنا بسرعة.' : 'تدريب محلي فاخر مع لاعبي الكمبيوتر.')
-              : (controller.serverConnected ? 'Choose how to play and enter your Warqnaa table quickly.' : 'Premium local practice with computer players.'),
+              ? (controller.serverConnected ? 'اختر طريقة اللعب وادخل إلى طاولة ورقنا بسرعة.' : 'تدرّب مع لاعبي الكمبيوتر على هذا الجهاز.')
+              : (controller.serverConnected ? 'Choose how to play and enter your Warqnaa table quickly.' : 'Practice with computer players on this device.'),
           trailing: Container(
             key: const ValueKey('r76-lobby-game-art'),
             width: 74,
@@ -9851,26 +9851,19 @@ void showGameLobby(BuildContext context, AppController controller, GameInfo game
           ]),
         ),
         const SizedBox(height: 11),
-        FilledButton.icon(
-          key: ValueKey('r36-play-now-${game.id}'),
-          icon: const Icon(Icons.play_arrow_rounded),
-          label: Text(ar ? 'العب الآن' : 'Play now'),
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-          onPressed: () {
+        _QuickTableSetup(
+          game: game,
+          controller: controller,
+          onPlay: (options) {
             final navigator = Navigator.of(context, rootNavigator: true);
             navigator.pop();
-            unawaited(openGameRoom(navigator.context, controller, game,
-              options: RoomLaunchOptions(
-                roomName: L.t(controller.localeCode, game.id),
-                playerCount: v170AllowedPlayerCounts(game.id).first,
-                botCount: v170AllowedPlayerCounts(game.id).first - 1,
-              )));
+            unawaited(openGameRoom(navigator.context, controller, game, options: options));
           },
         ),
         const SizedBox(height: 11),
         LayoutBuilder(
           builder: (context, constraints) {
-            final stacked = constraints.maxWidth < 430;
+            final stacked = constraints.maxWidth < 430 || MediaQuery.textScalerOf(context).scale(16) > 21;
             final primary = _R31LobbyActionTile(
               icon: Icons.play_arrow_rounded,
               title: L.t(controller.localeCode, 'friendly'),
@@ -9899,9 +9892,13 @@ void showGameLobby(BuildContext context, AppController controller, GameInfo game
         const SizedBox(height: 7),
         LayoutBuilder(
           builder: (context, constraints) {
-            final columns = constraints.maxWidth >= 640 ? 3 : 2;
+            final textSize = MediaQuery.textScalerOf(context).scale(14);
+            final columns = textSize > 21 && constraints.maxWidth < 430
+                ? 1
+                : constraints.maxWidth >= 640 ? 3 : 2;
             final cellWidth = (constraints.maxWidth - (columns - 1) * 8) / columns;
-            final tileHeight = constraints.maxWidth < 350 ? 68.0 : 56.0;
+            final tileHeight = (constraints.maxWidth < 350 ? 68.0 : 56.0)
+                + (textSize - 14).clamp(0, 80) * 2;
             return GridView.count(
               key: const ValueKey('r31-lobby-tools-grid'),
               shrinkWrap: true,
@@ -9951,6 +9948,97 @@ BoxDecoration r76LobbyConnectionDecoration(
     borderRadius: BorderRadius.circular(14),
     border: Border.all(color: statusAccent.withValues(alpha: .40)),
   );
+}
+
+class _QuickTableSetup extends StatefulWidget {
+  const _QuickTableSetup({required this.game, required this.controller, required this.onPlay});
+
+  final GameInfo game;
+  final AppController controller;
+  final ValueChanged<RoomLaunchOptions> onPlay;
+
+  @override
+  State<_QuickTableSetup> createState() => _QuickTableSetupState();
+}
+
+class _QuickTableSetupState extends State<_QuickTableSetup> {
+  late final seatCounts = v170AllowedPlayerCounts(widget.game.id);
+  late int seats = seatCounts.first;
+  bool singleRound = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final ar = widget.controller.localeCode == 'ar';
+    final local = !widget.controller.serverConnected;
+    final supportsShortMatch = local && const {
+      'tarneeb', 'hand', 'hand_partner', 'saudi_hand', 'banakil',
+    }.contains(widget.game.id);
+    final canChooseSeats = local && seatCounts.length > 1;
+    final colors = R69PlaySurfaceColors.of(context);
+    final seatLabel = ar ? (seats == 2 ? 'لاعبان' : '$seats لاعبين') : '$seats players';
+    final matchLabel = singleRound
+        ? (ar ? 'جولة واحدة' : 'One round')
+        : (ar ? 'مباراة كاملة' : 'Full match');
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (supportsShortMatch || canChooseSeats) ...[
+        Material(
+          color: colors.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: colors.accent.withValues(alpha: .40)),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: ExpansionTile(
+            key: const ValueKey('quick-table-settings'),
+            tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+            childrenPadding: const EdgeInsetsDirectional.fromSTEB(14, 0, 14, 12),
+            expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+            leading: Icon(Icons.tune_rounded, color: colors.accent),
+            title: Text(ar ? 'إعدادات التدريب' : 'Practice settings',
+                style: TextStyle(color: colors.onSurface, fontWeight: FontWeight.w800)),
+            subtitle: Text(supportsShortMatch ? '$seatLabel • $matchLabel' : seatLabel,
+                style: TextStyle(color: colors.onSurface.withValues(alpha: .86))),
+            children: [
+              if (canChooseSeats) ...[
+                Text(ar ? 'عدد اللاعبين' : 'Players', style: const TextStyle(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 4),
+                Wrap(spacing: 8, runSpacing: 4, children: [
+                  for (final count in seatCounts)
+                    ChoiceChip(
+                      key: ValueKey('quick-table-seats-$count'),
+                      label: Text('$count'),
+                      selected: seats == count,
+                      onSelected: (_) => setState(() => seats = count),
+                    ),
+                ]),
+              ],
+              if (supportsShortMatch)
+                SwitchListTile.adaptive(
+                  key: const ValueKey('quick-table-one-round'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(ar ? 'إنهاء التدريب بعد جولة واحدة' : 'Finish practice after one round'),
+                  value: singleRound,
+                  onChanged: (value) => setState(() => singleRound = value),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+      ],
+      FilledButton.icon(
+        key: ValueKey('r36-play-now-${widget.game.id}'),
+        icon: const Icon(Icons.play_arrow_rounded),
+        label: Text(ar ? 'العب الآن' : 'Play now'),
+        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+        onPressed: () => widget.onPlay(RoomLaunchOptions(
+          roomName: L.t(widget.controller.localeCode, widget.game.id),
+          playerCount: seats,
+          botCount: seats - 1,
+          singleRound: singleRound,
+        )),
+      ),
+    ]);
+  }
 }
 
 class _R31LobbyActionTile extends StatelessWidget {
@@ -10006,9 +10094,9 @@ class _R31LobbyActionTile extends StatelessWidget {
             const SizedBox(width: 9),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: colors.onSurface, fontSize: 12.5, fontWeight: FontWeight.w900)),
+                Text(title, style: TextStyle(color: colors.onSurface, fontSize: 15, fontWeight: FontWeight.w900)),
                 const SizedBox(height: 3),
-                Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: colors.onSurface.withValues(alpha: .72), fontSize: 9, height: 1.3, fontWeight: FontWeight.w700)),
+                Text(subtitle, style: TextStyle(color: colors.onSurface.withValues(alpha: .72), fontSize: 12, height: 1.3, fontWeight: FontWeight.w700)),
               ]),
             ),
             Icon(Icons.chevron_right_rounded, color: colors.onSurface.withValues(alpha: .72), size: 18),
