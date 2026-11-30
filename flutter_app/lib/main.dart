@@ -6362,6 +6362,7 @@ class _ServerEngineRoomPageState extends State<ServerEngineRoomPage> with Widget
       }
       AppSounds.fire({'play_card','discard','play_tile'}.contains(action) ? 'card_play' : 'button');
       setState(() {
+        if (action == 'meld_many' || action == 'new_round' || action == 'next_round') _rackGeneration++;
         room = updated;
         seconds = turnDuration;
         selectedCard = null;
@@ -6870,7 +6871,21 @@ class _ServerEngineRoomPageState extends State<ServerEngineRoomPage> with Widget
         R52RoundScoreCard(state:state,players:room?['players'] is List ? room!['players'] as List : const [],ar:widget.controller.localeCode=='ar'),
     ];
     final controls = <Widget>[
-      _serverHand(), _serverActions(context),
+      if (const {'hand','saudi_hand','hand_partner','banakil'}.contains(widget.game.id) && hand.isNotEmpty && state['game_over'] != true)
+        _TableGroupRack(
+          key: ValueKey((roomCode, state['round'] ?? state['round_no'], _rackGeneration)),
+          cards: hand,
+          ar: widget.controller.localeCode == 'ar',
+          busy: sending,
+          canMeld: enginePhase == 'discard' && availableActions.any((a) =>
+              const {'organize','meld','meld_many','discard'}.contains(a['type'])),
+          buildHand: (tap, selected) => _serverHand(onPick: tap, rackSelection: selected),
+          onPlaced: () => setState(() => selectedCard = null),
+          onMeld: (groups) => _action('meld_many', {'groups': groups}),
+        )
+      else
+        _serverHand(),
+      _serverActions(context),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
           child: Row(
@@ -6914,7 +6929,7 @@ class _ServerEngineRoomPageState extends State<ServerEngineRoomPage> with Widget
       Builder(builder: (context) {
         final tableHeight = math.max(
           320.0,
-          area.maxHeight - (_isTarneebFamilyServer ? 350 : 230),
+          area.maxHeight - (_isTarneebFamilyServer ? 350 : (widget.game.id.contains('hand') || widget.game.id == 'banakil') ? 365 : 230),
         ).toDouble();
         final tableWidth = proportionalTableWidthV186(
           availableWidth: area.maxWidth,
@@ -7252,10 +7267,12 @@ class _ServerEngineRoomPageState extends State<ServerEngineRoomPage> with Widget
     };
   }
 
-  Widget _serverHand() {
+  int _rackGeneration = 0;
+
+  Widget _serverHand({ValueChanged<int>? onPick, int? rackSelection}) {
     if (hand.isEmpty) return const SizedBox(height: 55);
     final reorderable = widget.game.id.contains('hand') || widget.game.id == 'banakil' || widget.game.id == 'pinochle';
-    final selectedIndex = hand.indexOf(selectedCard ?? '');
+    final selectedIndex = onPick == null ? hand.indexOf(selectedCard ?? '') : rackSelection ?? -1;
     return R8CardHand(
       count: hand.length,
       compact: MediaQuery.sizeOf(context).height < 430,
@@ -7267,7 +7284,10 @@ class _ServerEngineRoomPageState extends State<ServerEngineRoomPage> with Widget
                         final card = Transform.translate(
                           offset: Offset.zero,
                           child: GestureDetector(
-                            onTap: () => setState(() => selectedCard = selectedCard == hand[index] ? null : hand[index]),
+                            onTap: () {
+                              onPick?.call(index);
+                              setState(() => selectedCard = selectedIndex == index ? null : hand[index]);
+                            },
                             onDoubleTap: () => _quickPlayCard(hand[index]),
                             onVerticalDragEnd: (details) { if ((details.primaryVelocity ?? 0) < -180) _quickPlayCard(hand[index]); },
                             child: Builder(builder: (context) {
@@ -7287,7 +7307,7 @@ class _ServerEngineRoomPageState extends State<ServerEngineRoomPage> with Widget
                                 ),
                                 child: Opacity(
                                 opacity: legal.isNotEmpty && !legal.contains(hand[index]) ? .42 : 1,
-                                  child: PlayingCard(label: _cardLabel(hand[index]), width: cardWidth, height: cardHeight, selected: selectedCard == hand[index]),
+                                  child: PlayingCard(label: _cardLabel(hand[index]), width: cardWidth, height: cardHeight, selected: selectedIndex == index),
                                 ),
                               );
                             }),
@@ -7405,18 +7425,7 @@ class _ServerEngineRoomPageState extends State<ServerEngineRoomPage> with Widget
     }
     if (types.contains('organize')) {
       widgets.add(OutlinedButton.icon(onPressed: sending ? null : () => _action('organize'), icon: const Icon(Icons.auto_awesome, size: 17), label: Text(_roomText('ترتيب ذكي', 'Sort cards'))));
-      if (['hand','hand_partner','saudi_hand','banakil'].contains(widget.game.id)) {
-        widgets.add(OutlinedButton.icon(
-          key:const ValueKey('r36-open-meld-workspace'),
-          onPressed:sending?null:() async {
-            final groups = await showDialog<List<List<String>>>(context:context,
-              builder:(_)=>R36MeldWorkspace(cards:List<String>.from(hand),ar:widget.controller.localeCode=='ar'));
-            if (groups != null && mounted) await _action('meld_many',{'groups':groups});
-          },
-          icon:const Icon(Icons.dashboard_customize_outlined,size:17),
-          label:Text(_roomText('تجميع يدوي ونزول','Group & meld')),
-        ));
-      }
+
     }
     final melds = availableActions.where((item) => item['type'] == 'meld' && item['cards'] is List).toList();
     if (melds.isNotEmpty) {

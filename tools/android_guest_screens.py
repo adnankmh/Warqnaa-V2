@@ -70,3 +70,20 @@ if __name__ == '__main__':
     capture('tarneeb-lobby', 'مباراة ودية|أدوات الغرفة|Friendly match|Room tools', dest)
     tap(r'^\s*(?:العب الآن|Play now)\s*$')
     capture('tarneeb-table', 'مرحلة الطلب|خيارات الطاولة|الكمبيوتر يفكر|Table options|Bidding phase', dest)
+
+    # Start the independent Hand scenario with a fresh guest on this test AVD.
+    package = 'com.warqna.warqna_mobile'
+    adb('shell', 'pm', 'clear', package)
+    adb('shell', 'pm', 'grant', package, 'android.permission.POST_NOTIFICATIONS')
+    adb('shell', 'am', 'start', '-W', '-n', package + '/.MainActivity')
+    tap('اللعب دون حساب|(?:try|play) without an account|try offline|play as guest')
+    locate('بطولات ورقنا الكبرى|شارك الآن|Warqnaa Grand|Join now')
+    tap(r'^\s*(?:هاند(?:\s+هاند)?|Hand(?:\s+Hand)?)\s*$')
+    tap(r'^\s*(?:العب الآن|Play now)\s*$')
+    locate('خيارات الطاولة|Table options')
+    # Scroll the table controls into view on portrait emulators.
+    size = adb('shell', 'wm', 'size').decode()
+    width, height = map(int, re.findall(r'(\d+)x(\d+)', size)[-1])
+    adb('shell', 'input', 'swipe', str(width//2), str(height*7//10),
+        str(width//2), str(height*3//10), '430')
+    capture('hand-group-rack', 'مجموعاتي|My groups|مجموعة 1|Group 1', dest)
