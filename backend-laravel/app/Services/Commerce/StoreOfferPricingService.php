@@ -49,7 +49,14 @@ class StoreOfferPricingService
             'offer_key' => $winner?->key,
             'offer_id' => $winner?->id,
             'offer_ends_at' => $winner?->ends_at?->toIso8601String(),
-            'offer_cadence' => $winner === null ? null : ($hours === null ? 'event' : ($hours <= 24 ? 'daily' : ($hours <= 168 ? 'weekly' : 'event'))),
+            'offer_cadence' => match (true) {
+                $winner === null => null,
+                $hours === null => 'event',
+                $hours <= 24 => 'daily',
+                $hours <= 168 => 'weekly',
+                $hours >= 28 * 24 - 1 && $hours <= 31 * 24 + 1 => 'monthly',
+                default => 'event',
+            },
         ];
     }
 

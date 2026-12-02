@@ -701,7 +701,10 @@ class R35StoreTreasureStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final ar = controller.localeCode == 'ar';
     final colors = Theme.of(context).colorScheme;
-    final samples = products.where((product) =>
+    final catalogue = controller.storeProductsR36;
+    final discounted = catalogue.where((p) => controller.storeDiscountR36(p.id) > 0);
+    final regular = catalogue.where((p) => controller.storeDiscountR36(p.id) == 0);
+    final samples = discounted.followedBy(regular).where((product) =>
       controller.isStoreProductVisible(product) &&
       <String>{'tables', 'cards', 'boost', 'pasha', 'covers'}.contains(product.category)
     ).take(3).toList(growable: false);

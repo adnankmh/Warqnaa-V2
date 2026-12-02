@@ -4078,6 +4078,29 @@ class StorePage extends StatefulWidget {
 class _StorePageState extends State<StorePage> {
   String category = 'all';
   String offerFilterR36 = 'all';
+  Timer? offerExpiry;
+
+  @override
+  void dispose() {
+    offerExpiry?.cancel();
+    super.dispose();
+  }
+
+  void scheduleOfferExpiry() {
+    offerExpiry?.cancel();
+    if (!widget.controller.serverConnected) return;
+    final now = DateTime.now();
+    DateTime? next;
+    for (final row in widget.controller.serverStoreR36.values) {
+      final end = DateTime.tryParse(row['offer_ends_at']?.toString() ?? '');
+      if (end != null && end.isAfter(now) && (next == null || end.isBefore(next))) next = end;
+    }
+    if (next == null) return;
+    final wait = next.difference(now);
+    offerExpiry = Timer(wait > const Duration(days: 1) ? const Duration(days: 1) : wait, () {
+      if (mounted) setState(() {});
+    });
+  }
   String tier = 'all';
   String tableCollection = 'all';
   String query = '';
@@ -4088,6 +4111,7 @@ class _StorePageState extends State<StorePage> {
     final ar=lang=='ar';
     final colors = Theme.of(context).colorScheme;
     widget.controller.purgeExpiredPackInventoryV176(DateTime.now());
+    scheduleOfferExpiry();
     final visible = widget.controller.storeProductsR36.where((p) {
       if (p.category == 'pasha_style') return false;
       if (p.id.startsWith('table_reference_')) return false;
@@ -4100,7 +4124,7 @@ class _StorePageState extends State<StorePage> {
           tableCollection == 'all' ||
           (tableCollection == 'legacy' ? p.collection == null : p.collection == tableCollection);
       final text = '${widget.controller.nameFor(p,lang)} ${widget.controller.descriptionFor(p,lang)}'.toLowerCase();
-      final offerMatch=category=='inventory' || offerFilterR36=='all' ||
+      final offerMatch=!widget.controller.serverConnected || category=='inventory' || offerFilterR36=='all' ||
         (widget.controller.storeDiscountR36(p.id)>0 && widget.controller.storeRowR36(p.id)?['offer_cadence']==offerFilterR36);
       return categoryMatch && tierMatch && tableCollectionMatch && offerMatch && text.contains(query.toLowerCase());
     }).toList();
@@ -4142,11 +4166,33 @@ class _StorePageState extends State<StorePage> {
           ],
         ),
         const SizedBox(height: 10),
+        Wrap(
+          alignment: WrapAlignment.center, spacing: 8, runSpacing: 4,
+          children: [
+            for (final link in <(IconData, String, VoidCallback)>[
+              (Icons.card_giftcard, ar ? 'حزمة اليوم' : 'Daily pack', () { showDailyPackV176(context, widget.controller); }),
+              (Icons.shield_outlined, ar ? 'النوادي' : 'Clubs', () {
+                Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => ClubsPage(controller: widget.controller)));
+              }),
+              (Icons.emoji_events_outlined, ar ? 'المسابقات' : 'Competitions', () => showCompetitions(context, widget.controller)),
+            ])
+              ActionChip(
+                backgroundColor: const Color(0xff103868),
+                side: const BorderSide(color: Color(0xff4177a8)),
+                avatar: Icon(link.$1, color: const Color(0xffffd582), size: 18),
+                label: Text(link.$2, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+                onPressed: link.$3,
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
         R35StoreTreasureStrip(controller: widget.controller),
         const SizedBox(height: 10),
-        if(widget.controller.serverConnected && widget.controller.serverStoreR36.values.any((row)=>(int.tryParse(row['discount_percent']?.toString() ?? '') ?? 0)>0))
+        if(widget.controller.serverConnected && (offerFilterR36 != 'all' || widget.controller.serverStoreR36.keys.any((key) => widget.controller.storeDiscountR36(key)>0)))
           Wrap(spacing:8,runSpacing:8,children:[
-            for(final entry in <(String,String)>[('all',ar?'كل العروض':'All offers'),('daily',ar?'العروض اليومية':'Daily offers'),('weekly',ar?'العروض الأسبوعية':'Weekly offers')])
+            for(final entry in <(String,String)>[('all',ar?'كل المقتنيات':'All items'),('daily',ar?'العروض اليومية':'Daily offers'),('weekly',ar?'العروض الأسبوعية':'Weekly offers'),
+              ('monthly',ar?'العروض الشهرية':'Monthly offers'),('event',ar?'عروض خاصة':'Special offers')])
               ChoiceChip(key:ValueKey('r36-offer-filter-${entry.$1}'),label:Text(entry.$2),selected:offerFilterR36==entry.$1,
                 onSelected:(_)=>setState(()=>offerFilterR36=entry.$1)),
           ]),
