@@ -62,7 +62,7 @@ class BlueWebReceiptTest extends TestCase
         $this->post($confirm,['order'=>$order])->assertRedirect(route('store.offers'));
         $this->assertSame('verified',\App\Models\PurchaseReceipt::where('receipt_token','pi_blue123')->value('status'));
         config(['warqna_commerce.sandbox'=>false]);
-        $this->post(route('blue.checkout.start'),$body)->assertStatus(503);
+        $this->postJson(route('blue.checkout.start'),$body)->assertStatus(503);
         Http::assertSentCount(4);
     }
 }
