@@ -1595,10 +1595,16 @@ class AppController extends ChangeNotifier {
     return null;
   }
 
-  Future<bool> buy(StoreProduct product) async {
+  Future<bool> buy(StoreProduct product, {int? confirmedPrice}) async {
     lastStoreError = null;
     final reusable = product.reusable;
     final price = priceFor(product);
+    if (confirmedPrice != null && price != confirmedPrice) {
+      lastStoreError = localeCode == 'ar'
+          ? 'تغيّر السعر. راجع السعر الجديد وأكّد الشراء مرة أخرى.'
+          : 'The price changed. Review the new price and confirm again.';
+      return false;
+    }
     if (!reusable && isOwnedActiveV176(product.id)) {
       return activateOwnedProductR36(product);
     }
@@ -10846,6 +10852,20 @@ class _StorePreviewContentV183 extends StatelessWidget {
         const SizedBox(width: 8),
         Expanded(child: _StoreFact(icon: '⭐', label: 'الفئة', value: product.tierLabel(controller.localeCode))),
       ]),
+      if (controller.storeDiscountR36(product.id) > 0)
+        Builder(builder: (context) {
+          final row = controller.storeRowR36(product.id);
+          final end = DateTime.tryParse(row?['offer_ends_at']?.toString() ?? '')?.toLocal();
+          final ar = controller.localeCode == 'ar';
+          final label = ar ? 'خصم' : 'Discount';
+          final expires = ar ? 'ينتهي بالتوقيت المحلي' : 'Ends in local time';
+          final date = end == null ? '' : ' · $expires \u2066${end.toString().substring(0, 16)}\u2069';
+          return Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Text('$label ${controller.storeDiscountR36(product.id)}%$date',
+              textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold)),
+          );
+        }),
       if (product.category == 'boost') ...[
         const SizedBox(height: 8),
         _StoreFact(icon: '🚀', label: 'التفعيل', value: '×${product.multiplier} لمدة 24 ساعة • صلاحية المخزون ${boosterValidityDaysV183(product.id)} أيام'),
@@ -10867,11 +10887,12 @@ class _StorePreviewContentV183 extends StatelessWidget {
                 showToast(context,ok?'تم تفعيل ${controller.nameFor(product)}.':controller.lastStoreError ?? 'تعذر التفعيل.');
               }
             : () async {
+                final confirmedPrice = controller.priceFor(product);
                 final confirmed = await showDialog<bool>(
                   context: context,
                   builder: (dialogContext) => AlertDialog(
                     title: const Text('تأكيد الشراء'),
-                    content: Text('هل أنت متأكد أنك تريد شراء ${controller.nameFor(product)} مقابل ${formatNumber(controller.priceFor(product))} توكن؟\n\nلن يتم الخصم إلا بعد التأكيد.'),
+                    content: Text('هل أنت متأكد أنك تريد شراء ${controller.nameFor(product)} مقابل ${formatNumber(confirmedPrice)} توكن؟\n\nلن يتم الخصم إلا بعد التأكيد.'),
                     actions: [
                       TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('إلغاء')),
                       FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('نعم، شراء')),
@@ -10879,7 +10900,7 @@ class _StorePreviewContentV183 extends StatelessWidget {
                   ),
                 );
                 if (confirmed != true || !context.mounted) return;
-                final ok = await controller.buy(product);
+                final ok = await controller.buy(product, confirmedPrice: confirmedPrice);
                 if (!context.mounted) return;
                 Navigator.pop(context);
                 showToast(context, ok ? (product.category == 'boost' ? 'تمت إضافة معزز النقاط إلى المخزون. فعّله قبل انتهاء صلاحيته.' : 'تم الشراء وإضافة العنصر إلى مقتنياتك.') : (controller.lastStoreError ?? 'تعذر الشراء.'));
