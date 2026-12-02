@@ -701,6 +701,13 @@ class R35StoreTreasureStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final ar = controller.localeCode == 'ar';
     final colors = Theme.of(context).colorScheme;
+    Color readable(Color ink) {
+      final background = colors.surfaceContainer.computeLuminance();
+      final foreground = ink.computeLuminance();
+      final ratio = (foreground + .05) / (background + .05);
+      if (ratio >= 4.5 || ratio <= 1 / 4.5) return ink;
+      return background > .179 ? Colors.black : Colors.white;
+    }
     final catalogue = controller.storeProductsR36;
     final discounted = catalogue.where((p) => controller.storeDiscountR36(p.id) > 0);
     final regular = catalogue.where((p) => controller.storeDiscountR36(p.id) == 0);
@@ -726,12 +733,12 @@ class R35StoreTreasureStrip extends StatelessWidget {
             Text(
               ar ? 'مقتنيات وعروض خاصة' : 'Premium items and special offers',
               key: const ValueKey('r150-reference-store-title'),
-              style: TextStyle(color: colors.onSurface, fontSize: 17, fontWeight: FontWeight.w900),
+              style: TextStyle(color: readable(colors.onSurface), fontSize: 17, fontWeight: FontWeight.w900),
             ),
             Text(
               ar ? 'مقتنيات المتجر الحقيقية بأسعارها الفعلية' : 'Actual catalogue items with verified prices',
               key: const ValueKey('r150-reference-store-subtitle'),
-              style: TextStyle(color: colors.onSurfaceVariant, fontSize: 11.5, height: 1.35, fontWeight: FontWeight.w700),
+              style: TextStyle(color: readable(colors.onSurfaceVariant), fontSize: 11.5, height: 1.35, fontWeight: FontWeight.w700),
             ),
           ])),
           IconButton(
@@ -824,7 +831,7 @@ class R35StoreTreasureTile extends StatelessWidget {
     final price = controller.priceFor(product);
     return Semantics(
       button: true,
-      label: product.name(controller.localeCode),
+      label: controller.nameFor(product),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(13),
@@ -845,15 +852,16 @@ class R35StoreTreasureTile extends StatelessWidget {
                   BoxShadow(color: R35ReferenceColors.gold.withValues(alpha: .31), blurRadius: 12),
                 ],
               ),
-              child: Center(child: Text(product.icon, maxLines: 1,
-                style: const TextStyle(fontSize: 26))),
+              child: Center(child: product.category == 'cards'
+                  ? PremiumCardBack(cardBackId: product.id, width: 24, height: 36)
+                  : Text(product.icon, maxLines: 1, style: const TextStyle(fontSize: 26))),
             ),
             const SizedBox(height: 8),
             SizedBox(
               height: 44,
               child: Center(
                 child: Text(
-                  product.name(controller.localeCode),
+                  controller.nameFor(product),
                   textAlign: TextAlign.center,
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
