@@ -33,4 +33,36 @@ class BlueWebReceiptTest extends TestCase
         $this->postJson($url,$body)->assertOk()->assertJsonPath('duplicate',true);
         Http::assertSentCount(5);
     }
+
+    public function test_hosted_checkout_is_test_only_and_requires_confirmed_payment(): void
+    {
+        config(['warqna_commerce.enabled'=>true, 'warqna_commerce.sandbox'=>true,
+            'warqna_commerce.providers.web.enabled'=>true,
+            'warqna_commerce.providers.web.stripe_secret'=>'sk_test_fixture',
+            'warqna_commerce.packages'=>['blue'=>['product_id'=>'blue.100','usd_minor'=>199,'tokens'=>100]]]);
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        $player = (string)$user->id;
+        $session = ['id'=>'cs_test_example', 'livemode'=>false, 'client_reference_id'=>$player,
+            'url'=>'https://checkout.stripe.com/c/pay/example','payment_intent'=>'pi_blue123'];
+        Http::fakeSequence()->push($session)
+            ->push($session+['payment_status'=>'unpaid'])
+            ->push($session+['payment_status'=>'paid'])
+            ->push(['id'=>'pi_blue123','status'=>'succeeded','livemode'=>false,
+                'amount_received'=>199,'currency'=>'usd',
+                'metadata'=>['warqnaa_user_id'=>$player,'warqnaa_product_id'=>'blue.100']]);
+        $pack = app(\App\Services\Commerce\CommerceCatalogService::class)->catalog()['packages'][0];
+        $order = (string)\Illuminate\Support\Str::uuid();
+        $body = ['order'=>$order,'package'=>'blue','quote'=>hash('sha256',json_encode($pack))];
+        $this->get(route('store.offers'))->assertOk()->assertSee('blueCheckout');
+        $this->post(route('blue.checkout.start'),$body)->assertRedirect($session['url']);
+        $confirm = route('blue.checkout.confirm');
+        $this->post($confirm,['order'=>$order])->assertRedirect(route('store.offers'));
+        $this->assertFalse(\App\Models\PurchaseReceipt::where('receipt_token','pi_blue123')->exists());
+        $this->post($confirm,['order'=>$order])->assertRedirect(route('store.offers'));
+        $this->assertSame('verified',\App\Models\PurchaseReceipt::where('receipt_token','pi_blue123')->value('status'));
+        config(['warqna_commerce.sandbox'=>false]);
+        $this->post(route('blue.checkout.start'),$body)->assertStatus(503);
+        Http::assertSentCount(4);
+    }
 }

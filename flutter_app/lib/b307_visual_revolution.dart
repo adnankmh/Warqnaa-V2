@@ -1030,7 +1030,7 @@ class B307RealMoneyStoreBanner extends StatelessWidget {
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
             Text(ar ? 'متجر العروض المميزة' : 'Premium offers', style: const TextStyle(color: B307SkyLuxury.text, fontWeight: FontWeight.w900, fontSize: 14)),
             const SizedBox(height: 3),
-            Text(ar ? 'حزم وتوكنز وعروض موسمية مع شراء موثّق وآمن عبر مزود الدفع.' : 'Bundles, tokens and seasonal offers with verified provider checkout.', style: const TextStyle(fontSize: 11.5, height: 1.35, fontWeight: FontWeight.w700, color: B307SkyLuxury.textMuted)),
+            Text(ar ? 'تصفّح الحزم والتوكنز. الدفع الحقيقي غير مفعّل.' : 'Browse bundles and tokens. Live payments are off.', style: const TextStyle(fontSize: 11.5, height: 1.35, fontWeight: FontWeight.w700, color: B307SkyLuxury.textMuted)),
           ])),
           const Icon(Icons.chevron_right_rounded, color: B307SkyLuxury.text),
         ]),
@@ -1074,8 +1074,8 @@ class _B307CashShopPageState extends State<B307CashShopPage> {
               icon: Icons.local_mall_rounded,
               title: ar ? 'عروض ورقنا الخاصة' : 'Warqnaa special offers',
               subtitle: ar
-                  ? 'حزم واضحة وتسعير مباشر وشراء موثّق، مع إبقاء بيانات الدفع لدى مزود الخدمة.'
-                  : 'Clear bundles, transparent pricing and verified checkout while payment data stays with the provider.',
+                  ? 'راجع الحزم وأسعارها. الدفع الحقيقي غير مفعّل.'
+                  : 'Review bundles and prices. Live payments are off.',
               trailing: const Icon(Icons.verified_user_rounded, color: B307SkyLuxury.emerald, size: 25),
             ),
             const SizedBox(height: 8),
@@ -1148,7 +1148,7 @@ class B307CommerceTrustStrip extends StatelessWidget {
     final providers = providersRaw is Map ? Map<String, dynamic>.from(providersRaw) : <String, dynamic>{};
     final verifiedProviders = providers.values.where((value) => value is Map && value['verification_ready'] == true).length;
     final statusLabel = productionReady
-        ? (ar ? 'الشراء الموثّق جاهز' : 'Verified checkout ready')
+        ? (ar ? 'التحقق من الإيصالات مهيأ • الدفع الحقيقي معطّل' : 'Receipt checks configured • live payments off')
         : sandbox
             ? (ar ? 'وضع تجريبي آمن' : 'Safe sandbox mode')
             : (ar ? 'الشراء محمي والتحقق قيد الإعداد' : 'Protected checkout; verification setup pending');
@@ -1215,7 +1215,7 @@ class B307CashOfferCard extends StatelessWidget {
             final uri = Uri.parse('${controller.api.webBaseUrl}/offers?package=${Uri.encodeQueryComponent(data['key']?.toString() ?? '')}');
             await launchUrl(uri, mode: LaunchMode.externalApplication);
           },
-          child: Text(ar ? 'شراء' : 'Buy'),
+          child: Text(ar ? 'التفاصيل' : 'Details'),
         )),
       ]),
     );

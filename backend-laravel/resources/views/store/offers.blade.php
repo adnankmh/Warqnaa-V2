@@ -5,25 +5,40 @@
     $catalog=$commerceCatalog ?? [];
     $packages=collect($catalog['packages'] ?? []);
     $offers=collect($catalog['offers'] ?? []);
+    $ready=($catalog['sandbox'] ?? false) && \App\Http\Controllers\BlueCheckoutController::available();
     $selectedKey=request('package');
     $ar=app()->isLocale('ar');
     $locale=$ar ? 'ar' : 'en';
 @endphp
 <section class="b307-shop" data-b307-shop>
+    <div class="b307-checkout-panel" role="status">
+        <strong>{{ $ready ? ($ar ? 'دفع تجريبي فقط' : 'Test checkout only') : ($ar ? 'الشراء النقدي غير متاح حاليًا' : 'Cash purchases are unavailable') }}</strong>
+        @if(session('blueNotice'))<p>{{ session('blueNotice') }}</p>@endif
+        @if($ready)
+            @foreach(session('blueOrders.'.auth()->id(), []) as $order => $pending)
+                <form method="POST" action="{{ route('blue.checkout.confirm') }}">
+                    @csrf
+                    <input type="hidden" name="order" value="{{ $order }}">
+                    <button>{{ $ar ? 'تحقق من الدفع التجريبي' : 'Check test payment' }} · {{ $pending['pack']['tokens'] }} · {{ substr($order,0,8) }}</button>
+                </form>
+            @endforeach
+        @endif
+    </div>
     <div class="b307-shop-hero">
         <div>
             <span class="b307-offer-badge">WARQNAA SHOP</span>
             <h1>{{ $ar ? 'العروض والشراء الآمن' : 'Offers & secure checkout' }}</h1>
             <p>{{ $ar
-                ? 'حزم توكنز وعروض مميزة بواجهة بسيطة ومباشرة. يتم الدفع النهائي عبر مزود دفع موثوق، ولا يقوم ورقنا بتخزين بيانات البطاقة الخام.'
-                : 'Token packs and featured offers in a simple, direct experience. Final payment is handled by a trusted provider, and Warqnaa never stores raw card details.' }}</p>
+                ? 'تأكّد من حساب اللاعب قبل المتابعة. استخدم بيانات اختبار فقط.'
+                : 'Review the player account before continuing. Use test details only.' }}</p>
         </div>
         <div class="b307-shop-mark" aria-hidden="true">🛍️</div>
     </div>
 
     <div class="b307-shop-toolbar">
         <label>{{ $ar ? 'الدولة' : 'Country' }}
-            <select id="b307Country" aria-label="{{ $ar ? 'دولة الدفع' : 'Billing country' }}">
+            <select disabled id="b307Country" aria-label="{{ $ar ? 'دولة الدفع' : 'Billing country' }}">
+                <option value="" selected>{{ $ar ? 'يحدّدها مزود الدفع' : 'Handled by provider' }}</option>
                 <option value="PS">{{ $ar ? 'فلسطين' : 'Palestine' }}</option>
                 <option value="JO">{{ $ar ? 'الأردن' : 'Jordan' }}</option>
                 <option value="SA">{{ $ar ? 'السعودية' : 'Saudi Arabia' }}</option>
@@ -62,7 +77,7 @@
                     $categories=(array)($package['categories'] ?? ['tokens']);
                     $type=implode(' ', $categories);
                 @endphp
-                <article class="b307-offer-card" data-offer-type="{{ $type }}" data-package-key="{{ $key }}">
+                <article class="b307-offer-card" data-offer-type="{{ $type }}" data-package-key="{{ $key }}" data-quote="{{ hash('sha256',json_encode($package)) }}">
                     @if($badge)<span class="b307-offer-badge">{{ $badge }}</span>@endif
                     <div class="b307-offer-icon" aria-hidden="true">{{ $package['icon'] ?? '🪙' }}</div>
                     <h3>{{ number_format($tokens) }} {{ $ar ? 'توكنز' : 'tokens' }}</h3>
@@ -91,10 +106,13 @@
                 <label>{{ $ar ? 'العملة' : 'Currency' }}<input id="b307Currency" value="USD" readonly></label>
                 <label>{{ $ar ? 'المبلغ' : 'Amount' }}<input id="b307Amount" value="—" readonly></label>
             </div>
-            <button type="button" class="primary" id="b307CheckoutButton" disabled onclick="b307BeginCheckout()">{{ $ar ? 'متابعة إلى مزود الدفع' : 'Continue to payment provider' }}</button>
-            <p class="b307-checkout-note">{{ $ar
-                ? 'لأسباب أمنية لا يتم إدخال بيانات البطاقة داخل ورقنا مباشرة. يجب ربط هذه الخطوة بمزود الدفع أو متجر التطبيقات المعتمد؛ وبعد الدفع يتم التحقق من الإيصال خادميًا قبل إضافة التوكنز.'
-                : 'For security, card details are never entered directly in Warqnaa. This step must be connected to the approved payment provider or app store; after payment, the receipt is verified server-side before tokens are credited.' }}</p>
+            <form id="blueCheckout" method="POST" action="{{ route('blue.checkout.start') }}">
+                @csrf
+                <input name="order" type="hidden" value="{{ \Illuminate\Support\Str::uuid() }}">
+                <input name="package" type="hidden"><input name="quote" type="hidden">
+                <button type="button" class="primary" id="b307CheckoutButton" disabled onclick="b307BeginCheckout()">{{ $ar ? 'متابعة إلى مزود الدفع (تجريبي)' : 'Continue to payment provider (test)' }}</button>
+            </form>
+            <p class="b307-checkout-note">{{ $ar ? 'بعد العودة اضغط تحقق من الدفع التجريبي. يتم التحقق من الإيصال خادميًا.' : 'On return, select Check test payment. The receipt is verified server-side.' }}</p>
         </div>
     @endif
 </section>
@@ -102,12 +120,7 @@
 (function(){
  let selected=null;
  const tokenLabel=@json($ar ? 'توكنز' : 'tokens');
- const sandboxMessage=@json($ar
-    ? 'وضع Sandbox مفعّل. اربط مزود الدفع الفعلي من إعدادات الإدارة قبل استقبال دفعات حقيقية.'
-    : 'Sandbox mode is enabled. Connect the real payment provider in administration settings before accepting real payments.');
- const providerMessage=@json($ar
-    ? 'اختر مزود الدفع الموثوق من تطبيق ورقنا لإتمام العملية، ثم سيتم التحقق من الإيصال خادميًا.'
-    : 'Choose the trusted payment provider in the Warqnaa app to complete the purchase; the receipt will then be verified server-side.');
+ const ready=@json($ready);
  const tabs=[...document.querySelectorAll('.b307-shop-tab')];
  tabs.forEach(btn=>btn.addEventListener('click',()=>{
    tabs.forEach(x=>x.classList.remove('active'));btn.classList.add('active');
@@ -118,13 +131,16 @@
    selected={key,tokens,price};
    document.getElementById('b307SelectedOffer').textContent=`${tokens} ${tokenLabel} — ${price}`;
    document.getElementById('b307Amount').value=price;
-   document.getElementById('b307CheckoutButton').disabled=false;
+   document.getElementById('b307CheckoutButton').disabled=!ready;
  };
  window.b307BeginCheckout=()=>{
-   if(!selected)return;
-   const sandbox=@json((bool)($catalog['sandbox'] ?? false));
-   const msg=sandbox ? sandboxMessage : providerMessage;
-   if(window.showNotice) window.showNotice(msg); else alert(msg);
+   if(!ready || !selected)return;
+   const card=[...document.querySelectorAll('.b307-offer-card')].find(x=>x.dataset.packageKey===selected.key);
+   const form=document.getElementById('blueCheckout');
+   form.elements.namedItem('package').value=selected.key;
+   form.elements.namedItem('quote').value=card.dataset.quote;
+   document.getElementById('b307CheckoutButton').disabled=true;
+   form.submit();
  };
  @if($selectedKey)
  const preset=[...document.querySelectorAll('.b307-offer-card')].find(x=>x.dataset.packageKey===@js($selectedKey));
