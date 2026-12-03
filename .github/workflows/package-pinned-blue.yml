@@ -33,11 +33,25 @@ jobs:
         run: |
           cat > "$RUNNER_TEMP/blue-screen.py" <<'PY'
           from pathlib import Path
-          import sys, time, re
+          import sys, time, re, subprocess
+          import tempfile
           sys.path.insert(0,'tools')
           from android_guest_screens import adb, locate, capture, tap, capture_hand_groups, snapshot
           dest = Path('frames/guest')
           dest.mkdir(parents=True, exist_ok=True)
+          import android_guest_screens as lib
+          def screen(name, dest):
+              for attempt in range(3):
+                  try:
+                      subprocess.run(['adb','shell','screencap','-p','/data/local/tmp/blue-screen.png'],check=True,timeout=48)
+                      target=dest/(name+'.png')
+                      subprocess.run(['adb','pull','/data/local/tmp/blue-screen.png',str(target)],check=True,timeout=40)
+                      if target.stat().st_size>8192: return
+                  except (OSError, subprocess.SubprocessError):
+                      time.sleep(1)
+              raise RuntimeError('Screenshot transfer failed for '+name)
+          lib.snapshot=screen
+          snapshot=screen
           def at(x,y):
               size=adb('shell','wm','size').decode()
               w,h=map(int,re.findall(r'(\d+)x(\d+)',size)[-1])
@@ -77,7 +91,7 @@ jobs:
           ram-size: 3072M
           disable-animations: true
           script: |
-            bash -c '(for n in $(seq 1 100); do if adb shell dumpsys activity activities | grep -Eq "mCurrentFocus=.*Application Not Responding. com.google.android.apps.nexuslauncher"; then adb shell am force-stop com.google.android.apps.nexuslauncher; fi; sleep 2; done) >/tmp/blue-launcher.log 2>&1 & guard=$!; trap "kill $guard 2>/dev/null || true" EXIT; bash tools/android_emulator_smoke.sh apk/warqna-v700-safe.apk frames && python3 "$RUNNER_TEMP/blue-screen.py"'
+            bash -c '(for n in $(seq 1 100); do if adb shell dumpsys activity activities | grep -Eq "mCurrentFocus=.*Application Not Responding. com.google.android.apps.nexuslauncher"; then adb shell am force-stop com.google.android.apps.nexuslauncher; fi; sleep 9; done) >/tmp/blue-launcher.log 2>&1 & guard=$!; trap "kill $guard 2>/dev/null || true" EXIT; bash tools/android_emulator_smoke.sh apk/warqna-v700-safe.apk frames && python3 "$RUNNER_TEMP/blue-screen.py"'
       - name: Save run evidence
         if: always()
         uses: actions/upload-artifact@v6
