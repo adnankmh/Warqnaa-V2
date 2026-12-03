@@ -1,175 +1,86 @@
-name: Package pinned Warqnaa Blue APK
+name: Verify delivered Warqnaa Blue APK
 on:
   push:
     branches: [delivery/blue-18645caf]
 permissions:
   contents: read
+  actions: read
 jobs:
-  package:
+  verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 18
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
+      - uses: actions/checkout@v6
         with:
           ref: 18645caf290ed9c38ea0aa7480f33bfd4b52df64
-
-      - name: Load release metadata
-        id: release
-        run: python3 tools/release_metadata.py --github-output >> "$GITHUB_OUTPUT"
-
-      - name: Validate source package and reject merge markers
-        run: |
-          python3 tools/validate_release.py
-          python3 tools/test_stage_build_workflows.py
-
-      - name: Set up Java 17
-        uses: actions/setup-java@v5
+      - uses: actions/download-artifact@v6
         with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Install pinned Flutter SDK
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version: '3.44.0'
-          channel: stable
-          cache: true
-
-      - name: Show toolchain versions
+          github-token: ${{ github.token }}
+          run-id: 47142815261
+          name: Warqnaa-Blue-18645caf-APK
+          path: apk
+      - name: Verify exact package
+        working-directory: apk
         run: |
-          flutter --version
-          dart --version
-          java -version
-
-      - name: Create a clean Android platform
-        working-directory: flutter_app
-        run: |
-          rm -rf android
-          flutter create . \
-            --platforms=android \
-            --project-name warqna_mobile \
-            --org com.warqna \
-            --no-pub
-          if [ -f test/widget_test.dart ] && grep -q "MyApp" test/widget_test.dart; then
-            rm test/widget_test.dart
-          fi
-          python3 ../tools/apply_brand_assets.py
-
-      - name: Install Android SDK 36
-        run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            "platforms;android-36" \
-            "build-tools;36.0.0"
-
-      - name: Configure launch-safe Android project
-        working-directory: flutter_app
-        env:
-          API_URL: ${{ vars.WARQNA_API_URL }}
-        run: |
-          python3 ../tools/configure_android_startup.py \
-            --manifest android/app/src/main/AndroidManifest.xml \
-            --app-id "" \
-            --api-url "$API_URL" \
-            --mode safe-apk
-
-          python3 - <<'PYCODE'
-          from pathlib import Path
-
-          kotlin_gradle = Path('android/app/build.gradle.kts')
-          groovy_gradle = Path('android/app/build.gradle')
-
-          if kotlin_gradle.exists():
-              gradle = kotlin_gradle.read_text(encoding='utf-8')
-              gradle = gradle.replace('compileSdk = flutter.compileSdkVersion', 'compileSdk = 36')
-              gradle = gradle.replace('minSdk = flutter.minSdkVersion', 'minSdk = 24')
-              kotlin_gradle.write_text(gradle, encoding='utf-8')
-          elif groovy_gradle.exists():
-              gradle = groovy_gradle.read_text(encoding='utf-8')
-              gradle = gradle.replace('compileSdkVersion flutter.compileSdkVersion', 'compileSdkVersion 36')
-              gradle = gradle.replace('minSdkVersion flutter.minSdkVersion', 'minSdkVersion 24')
-              groovy_gradle.write_text(gradle, encoding='utf-8')
-          else:
-              raise SystemExit('No Android app Gradle file was generated')
-          PYCODE
-
-          GRADLE_FILE=android/app/build.gradle.kts
-          if [ ! -f "$GRADLE_FILE" ]; then GRADLE_FILE=android/app/build.gradle; fi
-          python3 ../tools/configure_android_workmanager_guard.py \
-            --manifest android/app/src/main/AndroidManifest.xml \
-            --gradle "$GRADLE_FILE"
-          python3 ../tools/verify_android_startup.py \
-            --manifest android/app/src/main/AndroidManifest.xml \
-            --gradle "$GRADLE_FILE"
-
-      - name: Resolve and verify Flutter packages
-        working-directory: flutter_app
-        run: |
-          flutter clean
-          flutter pub get
-          python3 ../tools/verify_flutter_lock.py pubspec.lock \
-            google_mobile_ads=7.0.0 \
-            flutter_webrtc=1.4.0
-
-      - name: Configure optional Google Play upload signing
-        working-directory: flutter_app
-        env:
-          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
-            echo "Play signing secrets are not configured; producing a test-signed release artifact."
-            exit 0
-          fi
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
-          cat > android/key.properties <<EOF
-          storePassword=$KEYSTORE_PASSWORD
-          keyPassword=$KEY_PASSWORD
-          keyAlias=$KEY_ALIAS
-          storeFile=upload-keystore.jks
-          EOF
-          python3 ../.github/scripts/configure_android_signing.py
-
-      - name: Build launch-safe test APK
-        working-directory: flutter_app
-        env:
-          API_URL: ${{ vars.WARQNA_API_URL }}
-          WARQNA_APP_VERSION: ${{ steps.release.outputs.version }}
-          WARQNA_APP_BUILD: ${{ steps.release.outputs.build }}
-          FIREBASE_API_KEY: ${{ vars.FIREBASE_API_KEY }}
-          FIREBASE_APP_ID: ${{ vars.FIREBASE_APP_ID }}
-          FIREBASE_MESSAGING_SENDER_ID: ${{ vars.FIREBASE_MESSAGING_SENDER_ID }}
-          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
-        run: |
-          EXTRA_ARGS=("--dart-define=WARQNA_APP_VERSION=$WARQNA_APP_VERSION" "--dart-define=WARQNA_APP_BUILD=$WARQNA_APP_BUILD")
-          EXTRA_ARGS+=("--dart-define=FIREBASE_API_KEY=$FIREBASE_API_KEY" "--dart-define=FIREBASE_APP_ID=$FIREBASE_APP_ID" "--dart-define=FIREBASE_MESSAGING_SENDER_ID=$FIREBASE_MESSAGING_SENDER_ID" "--dart-define=FIREBASE_PROJECT_ID=$FIREBASE_PROJECT_ID")
-          if [ -n "$API_URL" ]; then
-            EXTRA_ARGS+=("--dart-define=WARQNA_API_URL=$API_URL" "--dart-define=WARQNA_PRODUCTION_MODE=true")
-          else
-            EXTRA_ARGS+=("--dart-define=WARQNA_PRODUCTION_MODE=false")
-          fi
-          EXTRA_ARGS+=("--dart-define=ADMOB_REWARDED_ANDROID_ID=ca-app-pub-3940256099942544/5224354917")
-
-          mkdir -p "build/symbols/v${WARQNA_APP_BUILD}"
-          flutter build apk --release --obfuscate --split-debug-info="build/symbols/v${WARQNA_APP_BUILD}" "${EXTRA_ARGS[@]}"
-          cp build/app/outputs/flutter-apk/app-release.apk \
-            build/app/outputs/flutter-apk/warqna-v${WARQNA_APP_BUILD}-safe.apk
-
-      - name: Record APK and source checksums
-        working-directory: flutter_app/build/app/outputs/flutter-apk
-        run: |
-          git rev-parse HEAD > source-commit.txt
           grep -Fx 18645caf290ed9c38ea0aa7480f33bfd4b52df64 source-commit.txt
-          sha256sum warqna-v700-safe.apk > warqna-v700-safe.apk.sha256
-      - name: Preserve installable APK
+          sha256sum -c warqna-v700-safe.apk.sha256
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Prepare screen verification
+        run: |
+          cat > "$RUNNER_TEMP/blue-screen.py" <<'PY'
+          from pathlib import Path
+          import sys, time, re
+          sys.path.insert(0,'tools')
+          from android_guest_screens import adb, locate, capture, tap, capture_hand_groups, snapshot
+          dest = Path('frames/guest')
+          dest.mkdir(parents=True, exist_ok=True)
+          def at(x,y):
+              size=adb('shell','wm','size').decode()
+              w,h=map(int,re.findall(r'(\d+)x(\d+)',size)[-1])
+              adb('shell','input','tap',str(int(x*w)),str(int(y*h)))
+          tap('اللعب دون حساب|play as guest')
+          capture('home','بطولات ورقنا الكبرى|Grand',dest)
+          at(.875,.925)
+          time.sleep(2)
+          snapshot('after-store-tap',dest)
+          try:
+              capture('store','مقتنيات وعروض خاصة|حزمة اليوم|Premium items and special offers|Daily pack',dest)
+              x,y=locate('حزمة اليوم|Daily pack',timeout=5)
+              adb('shell','input','tap',str(x),str(y))
+              capture('daily-pack','افتح الحزمة الآن|Open (?:the )?pack now',dest)
+          except RuntimeError:
+              (dest/'store-inspection.xml').write_bytes(adb('exec-out','cat','/sdcard/warqnaa-review.xml'))
+          # Start Hand directly through the home page, independent of the shop scenario.
+          app='com.warqna.warqna_mobile'
+          adb('shell','pm','clear',app)
+          adb('shell','pm','grant',app,'android.permission.POST_NOTIFICATIONS')
+          adb('shell','am','start','-W','-n',app+'/.MainActivity')
+          tap('اللعب دون حساب|play as guest')
+          locate('بطولات ورقنا الكبرى|Grand')
+          tap(r'^\s*(?:هاند(?:\s+هاند)?|Hand(?:\s+Hand)?)\s*$')
+          tap(r'^\s*(?:العب الآن|Play now)\s*$')
+          locate('خيارات الطاولة|Table options')
+          capture_hand_groups(dest)
+          PY
+      - name: Install APK and capture native screens
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          cores: 2
+          ram-size: 3072M
+          disable-animations: true
+          script: |
+            bash -c '(for n in $(seq 1 100); do if adb shell dumpsys activity activities | grep -Eq "mCurrentFocus=.*Application Not Responding. com.google.android.apps.nexuslauncher"; then adb shell am force-stop com.google.android.apps.nexuslauncher; fi; sleep 2; done) >/tmp/blue-launcher.log 2>&1 & guard=$!; trap "kill $guard 2>/dev/null || true" EXIT; bash tools/android_emulator_smoke.sh apk/warqna-v700-safe.apk frames && python3 "$RUNNER_TEMP/blue-screen.py"'
+      - name: Save run evidence
+        if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: Warqnaa-Blue-18645caf-APK
-          if-no-files-found: error
-          path: |
-            flutter_app/build/app/outputs/flutter-apk/warqna-v700-safe.apk
-            flutter_app/build/app/outputs/flutter-apk/warqna-v700-safe.apk.sha256
-            flutter_app/build/app/outputs/flutter-apk/source-commit.txt
+          name: blue-18645caf-native-verification
+          path: frames/
