@@ -162,6 +162,7 @@ jobs:
         working-directory: flutter_app/build/app/outputs/flutter-apk
         run: |
           git rev-parse HEAD > source-commit.txt
+          grep -Fx 18645caf290ed9c38ea0aa7480f33bfd4b52df64 source-commit.txt
           sha256sum warqna-v700-safe.apk > warqna-v700-safe.apk.sha256
       - name: Preserve installable APK
         uses: actions/upload-artifact@v6
