@@ -29,6 +29,7 @@ import 'models/room_launch_options.dart';
 import 'r9_design_system.dart';
 import 'data/countries.dart';
 import 'premium_v149.dart';
+import 'chat_expressions_r291.dart';
 
 part 'premium_v151.dart';
 part 'production_v153.dart';
@@ -1594,10 +1595,16 @@ class AppController extends ChangeNotifier {
     return null;
   }
 
-  Future<bool> buy(StoreProduct product) async {
+  Future<bool> buy(StoreProduct product, {int? confirmedPrice}) async {
     lastStoreError = null;
     final reusable = product.reusable;
     final price = priceFor(product);
+    if (confirmedPrice != null && price != confirmedPrice) {
+      lastStoreError = localeCode == 'ar'
+          ? 'تغيّر السعر. راجع السعر الجديد وأكّد الشراء مرة أخرى.'
+          : 'The price changed. Review the new price and confirm again.';
+      return false;
+    }
     if (!reusable && isOwnedActiveV176(product.id)) {
       return activateOwnedProductR36(product);
     }
@@ -3794,6 +3801,7 @@ class GamesPage extends StatefulWidget {
 class _GamesPageState extends State<GamesPage> {
   String query = '';
   String family = 'all';
+  bool favoritesOnly = false;
   final searchController = TextEditingController();
 
   @override
@@ -3804,14 +3812,20 @@ class _GamesPageState extends State<GamesPage> {
 
   void clearFilters() {
     searchController.clear();
-    setState(() { query = ''; family = 'all'; });
+    setState(() {
+      query = '';
+      family = 'all';
+      favoritesOnly = false;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final lang = widget.controller.localeCode;
     final ar = lang == 'ar';
-    final visible = customerGamesR101.where((g) =>
+    final catalogue = customerGamesR101;
+    final pool = favoritesOnly ? widget.controller.homeGames : catalogue;
+    final visible = pool.where((g) =>
       matchesGameSearchR36(g, query, family: family)).toList(growable: false);
     final families = <(String, String)>[
       ('all', ar ? 'جميع الألعاب' : 'All games'),
@@ -3824,55 +3838,85 @@ class _GamesPageState extends State<GamesPage> {
     return ListView(
       padding: const EdgeInsets.all(13),
       children: [
-        SectionTitle(
-          title: L.t(lang, 'games'),
-          action: '+ ${L.t(lang, 'createRoom')}',
-          onTap: () => showCreateRoom(context, widget.controller, customerGamesR101[1]),
-        ),
-        const SizedBox(height: 10),
-        TextField(
-          key: const ValueKey('r36-game-search'),
-          controller: searchController,
-          onChanged: (value) => setState(() => query = value),
-          decoration: InputDecoration(
-            hintText: L.t(lang, 'search'),
-            prefixIcon: const Icon(Icons.search),
-            suffixIcon: query.isEmpty ? null : IconButton(
-              tooltip: ar ? 'مسح البحث' : 'Clear search',
-              onPressed: () {
-                searchController.clear();
-                setState(() => query = '');
-              },
-              icon: const Icon(Icons.close_rounded),
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(children: <Widget>[
-            for (final entry in families) Padding(
-              padding: const EdgeInsetsDirectional.only(end: 7),
-              child: ChoiceChip(
-                key: ValueKey('r36-family-${entry.$1}'),
-                label: Text(entry.$2),
-                selected: family == entry.$1,
-                selectedColor: R35ReferenceColors.gold,
-                labelStyle: TextStyle(color: family == entry.$1 ? R35ReferenceColors.navy : null),
-                onSelected: (_) => setState(() => family = entry.$1),
+        R35ReferencePanel(
+          title: ar ? 'مكتبة الألعاب' : 'Game library',
+          icon: Icons.style_rounded,
+          actionLabel: '+ ${L.t(lang, 'createRoom')}',
+          onAction: () => showCreateRoom(context, widget.controller, customerGamesR101[1]),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            TextField(
+              key: const ValueKey('r36-game-search'),
+              controller: searchController,
+              onChanged: (value) => setState(() => query = value),
+              style: const TextStyle(color: R35ReferenceColors.navy),
+              decoration: InputDecoration(
+                hintText: L.t(lang, 'search'),
+                hintStyle: const TextStyle(color: Color(0xff375570)),
+                filled: true,
+                fillColor: const Color(0xfff2f8ff),
+                prefixIcon: const Icon(Icons.search, color: R35ReferenceColors.navy),
+                suffixIcon: query.isEmpty ? null : IconButton(
+                  tooltip: ar ? 'مسح البحث' : 'Clear search',
+                  onPressed: () {
+                    searchController.clear();
+                    setState(() => query = '');
+                  },
+                  icon: const Icon(Icons.close_rounded, color: R35ReferenceColors.navy),
+                ),
               ),
             ),
+            const SizedBox(height: 8),
+            Wrap(spacing: 6, runSpacing: 2, children: [
+              for (final entry in families)
+                ChoiceChip(
+                  key: ValueKey('r36-family-${entry.$1}'),
+                  label: Text(entry.$2),
+                  selected: family == entry.$1,
+                  backgroundColor: R35ReferenceColors.navy,
+                  selectedColor: R35ReferenceColors.gold,
+                  checkmarkColor: R35ReferenceColors.navy,
+                  labelStyle: TextStyle(
+                    color: family == entry.$1 ? R35ReferenceColors.navy : Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  onSelected: (_) => setState(() => family = entry.$1),
+                ),
+            ]),
           ]),
         ),
         const SizedBox(height: 8),
-        Semantics(
-          liveRegion: true,
-          child: Text(ar ? 'النتائج: ${visible.length} / ${customerGamesR101.length}'
-                        : 'Results: ${visible.length} / ${customerGamesR101.length}',
-            key: const ValueKey('r36-game-results'),
-            style: const TextStyle(fontWeight: FontWeight.w700)),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          children: [
+            Semantics(
+              liveRegion: true,
+              child: Text(ar ? 'النتائج: ${visible.length} / ${pool.length}'
+                            : 'Results: ${visible.length} / ${pool.length}',
+                key: const ValueKey('r36-game-results'),
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w700)),
+            ),
+            Wrap(spacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              FilterChip(
+                key: const ValueKey('library-favorites'),
+                avatar: const Icon(Icons.star_rounded, size: 18),
+                label: Text(ar ? 'المفضلة' : 'Favorites'),
+                selected: favoritesOnly,
+                onSelected: (value) => setState(() => favoritesOnly = value),
+              ),
+              IconButton(
+                tooltip: ar ? 'تعديل الألعاب المفضلة' : 'Edit favorite games',
+                icon: const Icon(Icons.tune_rounded),
+                onPressed: () async {
+                  await showHomeGamesSelector(context, widget.controller);
+                  if (mounted) setState(() {});
+                },
+              ),
+            ]),
+          ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
         if (visible.isEmpty) PremiumPanel(
           child: Column(children: <Widget>[
             const Icon(Icons.search_off_rounded, size: 38, color: R35ReferenceColors.paleGold),
@@ -3887,20 +3931,24 @@ class _GamesPageState extends State<GamesPage> {
           ]),
         ),
         LayoutBuilder(builder: (context, constraints) {
-          final columns = constraints.maxWidth < 430 ? 2 : constraints.maxWidth < 850 ? 3 : 4;
+          final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
+          final targetWidth = (constraints.maxWidth < 430 ? 136.0 : 164.0) * textScale.clamp(1.0, 1.6);
+          final columns = ((constraints.maxWidth + 10) / (targetWidth + 10)).floor().clamp(1, 6).toInt();
+          final cardWidth = (constraints.maxWidth - (columns - 1) * 10) / columns;
           return GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: columns,
-              crossAxisSpacing: 8,
-              mainAxisSpacing: 8,
-              childAspectRatio: columns == 2 ? .92 : .82,
+              crossAxisSpacing: 10,
+              mainAxisSpacing: 10,
+              mainAxisExtent: cardWidth.clamp(96.0, 176.0).toDouble() + R35ArtGameCard.labelHeight(context),
             ),
             itemCount: visible.length,
             itemBuilder: (_, i) => R35ArtGameCard(
               game: visible[i],
               locale: lang,
+              favorite: widget.controller.homeGameIds.contains(visible[i].id),
               onTap: () => showGameLobby(context, widget.controller, visible[i]),
             ),
           );
@@ -4036,6 +4084,29 @@ class StorePage extends StatefulWidget {
 class _StorePageState extends State<StorePage> {
   String category = 'all';
   String offerFilterR36 = 'all';
+  Timer? offerExpiry;
+
+  @override
+  void dispose() {
+    offerExpiry?.cancel();
+    super.dispose();
+  }
+
+  void scheduleOfferExpiry() {
+    offerExpiry?.cancel();
+    if (!widget.controller.serverConnected) return;
+    final now = DateTime.now();
+    DateTime? next;
+    for (final row in widget.controller.serverStoreR36.values) {
+      final end = DateTime.tryParse(row['offer_ends_at']?.toString() ?? '');
+      if (end != null && end.isAfter(now) && (next == null || end.isBefore(next))) next = end;
+    }
+    if (next == null) return;
+    final wait = next.difference(now);
+    offerExpiry = Timer(wait > const Duration(days: 1) ? const Duration(days: 1) : wait, () {
+      if (mounted) setState(() {});
+    });
+  }
   String tier = 'all';
   String tableCollection = 'all';
   String query = '';
@@ -4046,6 +4117,7 @@ class _StorePageState extends State<StorePage> {
     final ar=lang=='ar';
     final colors = Theme.of(context).colorScheme;
     widget.controller.purgeExpiredPackInventoryV176(DateTime.now());
+    scheduleOfferExpiry();
     final visible = widget.controller.storeProductsR36.where((p) {
       if (p.category == 'pasha_style') return false;
       if (p.id.startsWith('table_reference_')) return false;
@@ -4058,7 +4130,7 @@ class _StorePageState extends State<StorePage> {
           tableCollection == 'all' ||
           (tableCollection == 'legacy' ? p.collection == null : p.collection == tableCollection);
       final text = '${widget.controller.nameFor(p,lang)} ${widget.controller.descriptionFor(p,lang)}'.toLowerCase();
-      final offerMatch=category=='inventory' || offerFilterR36=='all' ||
+      final offerMatch=!widget.controller.serverConnected || category=='inventory' || offerFilterR36=='all' ||
         (widget.controller.storeDiscountR36(p.id)>0 && widget.controller.storeRowR36(p.id)?['offer_cadence']==offerFilterR36);
       return categoryMatch && tierMatch && tableCollectionMatch && offerMatch && text.contains(query.toLowerCase());
     }).toList();
@@ -4100,11 +4172,33 @@ class _StorePageState extends State<StorePage> {
           ],
         ),
         const SizedBox(height: 10),
+        Wrap(
+          alignment: WrapAlignment.center, spacing: 8, runSpacing: 4,
+          children: [
+            for (final link in <(IconData, String, VoidCallback)>[
+              (Icons.card_giftcard, ar ? 'حزمة اليوم' : 'Daily pack', () { showDailyPackV176(context, widget.controller); }),
+              (Icons.shield_outlined, ar ? 'النوادي' : 'Clubs', () {
+                Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => ClubsPage(controller: widget.controller)));
+              }),
+              (Icons.emoji_events_outlined, ar ? 'المسابقات' : 'Competitions', () => showCompetitions(context, widget.controller)),
+            ])
+              ActionChip(
+                backgroundColor: const Color(0xff103868),
+                side: const BorderSide(color: Color(0xff4177a8)),
+                avatar: Icon(link.$1, color: const Color(0xffffd582), size: 18),
+                label: Text(link.$2, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+                onPressed: link.$3,
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
         R35StoreTreasureStrip(controller: widget.controller),
         const SizedBox(height: 10),
-        if(widget.controller.serverConnected && widget.controller.serverStoreR36.values.any((row)=>(int.tryParse(row['discount_percent']?.toString() ?? '') ?? 0)>0))
+        if(widget.controller.serverConnected && (offerFilterR36 != 'all' || widget.controller.serverStoreR36.keys.any((key) => widget.controller.storeDiscountR36(key)>0)))
           Wrap(spacing:8,runSpacing:8,children:[
-            for(final entry in <(String,String)>[('all',ar?'كل العروض':'All offers'),('daily',ar?'العروض اليومية':'Daily offers'),('weekly',ar?'العروض الأسبوعية':'Weekly offers')])
+            for(final entry in <(String,String)>[('all',ar?'كل المقتنيات':'All items'),('daily',ar?'العروض اليومية':'Daily offers'),('weekly',ar?'العروض الأسبوعية':'Weekly offers'),
+              ('monthly',ar?'العروض الشهرية':'Monthly offers'),('event',ar?'عروض خاصة':'Special offers')])
               ChoiceChip(key:ValueKey('r36-offer-filter-${entry.$1}'),label:Text(entry.$2),selected:offerFilterR36==entry.$1,
                 onSelected:(_)=>setState(()=>offerFilterR36=entry.$1)),
           ]),
@@ -6320,6 +6414,7 @@ class _ServerEngineRoomPageState extends State<ServerEngineRoomPage> with Widget
       }
       AppSounds.fire({'play_card','discard','play_tile'}.contains(action) ? 'card_play' : 'button');
       setState(() {
+        if (action == 'meld_many' || action == 'new_round' || action == 'next_round') _rackGeneration++;
         room = updated;
         seconds = turnDuration;
         selectedCard = null;
@@ -6828,7 +6923,21 @@ class _ServerEngineRoomPageState extends State<ServerEngineRoomPage> with Widget
         R52RoundScoreCard(state:state,players:room?['players'] is List ? room!['players'] as List : const [],ar:widget.controller.localeCode=='ar'),
     ];
     final controls = <Widget>[
-      _serverHand(), _serverActions(context),
+      if (const {'hand','saudi_hand','hand_partner','banakil'}.contains(widget.game.id) && hand.isNotEmpty && state['game_over'] != true)
+        _TableGroupRack(
+          key: ValueKey((roomCode, state['round'] ?? state['round_no'], _rackGeneration)),
+          cards: hand,
+          ar: widget.controller.localeCode == 'ar',
+          busy: sending,
+          canMeld: enginePhase == 'discard' && availableActions.any((a) =>
+              const {'organize','meld','meld_many','discard'}.contains(a['type'])),
+          buildHand: (tap, selected) => _serverHand(onPick: tap, rackSelection: selected),
+          onPlaced: () => setState(() => selectedCard = null),
+          onMeld: (groups) => _action('meld_many', {'groups': groups}),
+        )
+      else
+        _serverHand(),
+      _serverActions(context),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
           child: Row(
@@ -6872,7 +6981,7 @@ class _ServerEngineRoomPageState extends State<ServerEngineRoomPage> with Widget
       Builder(builder: (context) {
         final tableHeight = math.max(
           320.0,
-          area.maxHeight - (_isTarneebFamilyServer ? 350 : 230),
+          area.maxHeight - (_isTarneebFamilyServer ? 350 : (widget.game.id.contains('hand') || widget.game.id == 'banakil') ? 365 : 230),
         ).toDouble();
         final tableWidth = proportionalTableWidthV186(
           availableWidth: area.maxWidth,
@@ -7210,10 +7319,12 @@ class _ServerEngineRoomPageState extends State<ServerEngineRoomPage> with Widget
     };
   }
 
-  Widget _serverHand() {
+  int _rackGeneration = 0;
+
+  Widget _serverHand({ValueChanged<int>? onPick, int? rackSelection}) {
     if (hand.isEmpty) return const SizedBox(height: 55);
     final reorderable = widget.game.id.contains('hand') || widget.game.id == 'banakil' || widget.game.id == 'pinochle';
-    final selectedIndex = hand.indexOf(selectedCard ?? '');
+    final selectedIndex = onPick == null ? hand.indexOf(selectedCard ?? '') : rackSelection ?? -1;
     return R8CardHand(
       count: hand.length,
       compact: MediaQuery.sizeOf(context).height < 430,
@@ -7225,7 +7336,10 @@ class _ServerEngineRoomPageState extends State<ServerEngineRoomPage> with Widget
                         final card = Transform.translate(
                           offset: Offset.zero,
                           child: GestureDetector(
-                            onTap: () => setState(() => selectedCard = selectedCard == hand[index] ? null : hand[index]),
+                            onTap: () {
+                              onPick?.call(index);
+                              setState(() => selectedCard = selectedIndex == index ? null : hand[index]);
+                            },
                             onDoubleTap: () => _quickPlayCard(hand[index]),
                             onVerticalDragEnd: (details) { if ((details.primaryVelocity ?? 0) < -180) _quickPlayCard(hand[index]); },
                             child: Builder(builder: (context) {
@@ -7245,7 +7359,7 @@ class _ServerEngineRoomPageState extends State<ServerEngineRoomPage> with Widget
                                 ),
                                 child: Opacity(
                                 opacity: legal.isNotEmpty && !legal.contains(hand[index]) ? .42 : 1,
-                                  child: PlayingCard(label: _cardLabel(hand[index]), width: cardWidth, height: cardHeight, selected: selectedCard == hand[index]),
+                                  child: PlayingCard(label: _cardLabel(hand[index]), width: cardWidth, height: cardHeight, selected: selectedIndex == index),
                                 ),
                               );
                             }),
@@ -7363,18 +7477,7 @@ class _ServerEngineRoomPageState extends State<ServerEngineRoomPage> with Widget
     }
     if (types.contains('organize')) {
       widgets.add(OutlinedButton.icon(onPressed: sending ? null : () => _action('organize'), icon: const Icon(Icons.auto_awesome, size: 17), label: Text(_roomText('ترتيب ذكي', 'Sort cards'))));
-      if (['hand','hand_partner','saudi_hand','banakil'].contains(widget.game.id)) {
-        widgets.add(OutlinedButton.icon(
-          key:const ValueKey('r36-open-meld-workspace'),
-          onPressed:sending?null:() async {
-            final groups = await showDialog<List<List<String>>>(context:context,
-              builder:(_)=>R36MeldWorkspace(cards:List<String>.from(hand),ar:widget.controller.localeCode=='ar'));
-            if (groups != null && mounted) await _action('meld_many',{'groups':groups});
-          },
-          icon:const Icon(Icons.dashboard_customize_outlined,size:17),
-          label:Text(_roomText('تجميع يدوي ونزول','Group & meld')),
-        ));
-      }
+
     }
     final melds = availableActions.where((item) => item['type'] == 'meld' && item['cards'] is List).toList();
     if (melds.isNotEmpty) {
@@ -7778,6 +7881,7 @@ class _ServerEngineRoomPageState extends State<ServerEngineRoomPage> with Widget
                         itemBuilder: (_, index) {
                           final message = serverMessages[index];
                           final emojiOnly=!RegExp(r'[A-Za-z0-9\u0600-\u06FF]').hasMatch(message.body) && message.body.runes.length<=8;
+                          final spoken=phraseForMessageR292(message.body);
                           return Align(
                             alignment: gameChatMessageAlignmentR193(mine: message.mine),
                             child: InkWell(
@@ -7796,7 +7900,10 @@ class _ServerEngineRoomPageState extends State<ServerEngineRoomPage> with Widget
                                 margin: const EdgeInsets.only(bottom: 6),
                                 padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
                                 decoration: gameChatMessageDecorationR191(context, mine: message.mine),
-                                child: Text(emojiOnly?message.body:'${message.sender}: ${message.body}', style: TextStyle(fontSize: emojiOnly?31*widget.controller.uiChatScale:12.5*widget.controller.uiChatScale, height: 1.35, fontWeight: message.mine ? FontWeight.w800 : FontWeight.w500, color: gameChatMessageTextColorR191(context, mine: message.mine, mineColor: colorFromHex(widget.controller.selectedChatColor)))),
+                                child: Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+                                  Text(emojiOnly?message.body:'${message.sender}: ${message.body}', style: TextStyle(fontSize: emojiOnly?31*widget.controller.uiChatScale:12.5*widget.controller.uiChatScale, height: 1.35, fontWeight: message.mine ? FontWeight.w800 : FontWeight.w500, color: gameChatMessageTextColorR191(context, mine: message.mine, mineColor: colorFromHex(widget.controller.selectedChatColor)))),
+                                  if(spoken!=null)PhraseSpeakButtonR292(phrase:spoken.$1,language:spoken.$2,locale:widget.controller.localeCode,soundEnabled:widget.controller.soundEnabled),
+                                ]),
                               ),
                             ),
                           );
@@ -7806,7 +7913,12 @@ class _ServerEngineRoomPageState extends State<ServerEngineRoomPage> with Widget
               Padding(
                 padding: const EdgeInsets.all(7),
                 child: Row(children: [
-                  IconButton.filledTonal(tooltip:'إيموجي',onPressed:()async{final emoji=await showV166EmojiPicker(context,widget.controller);if(emoji!=null){serverChatController.text=emoji;await _sendRoomMessage();}},icon:const Icon(Icons.emoji_emotions_rounded)),
+                  IconButton.filledTonal(tooltip:widget.controller.localeCode=='ar'?'التعبيرات':'Expressions',onPressed:()async{
+                    final emoji=await showV166EmojiPicker(context,widget.controller);
+                    if(!mounted || emoji==null)return;
+                    serverChatController.text=appendExpressionR291(serverChatController.text,emoji);
+                    serverChatController.selection=TextSelection.collapsed(offset:serverChatController.text.length);
+                  },icon:const Icon(Icons.emoji_emotions_rounded)),
                   const SizedBox(width:5),
                   Expanded(child: TextField(controller: serverChatController, onSubmitted: (_) => _sendRoomMessage(), style: TextStyle(fontSize:14*widget.controller.uiChatScale), decoration: const InputDecoration(hintText: 'اكتب رسالة...', isDense: true))),
                   const SizedBox(width: 5),
@@ -9756,8 +9868,8 @@ void showGameLobby(BuildContext context, AppController controller, GameInfo game
           icon: Icons.style_rounded,
           title: L.t(controller.localeCode, game.id),
           subtitle: ar
-              ? (controller.serverConnected ? 'اختر طريقة اللعب وادخل إلى طاولة ورقنا بسرعة.' : 'تدريب محلي فاخر مع لاعبي الكمبيوتر.')
-              : (controller.serverConnected ? 'Choose how to play and enter your Warqnaa table quickly.' : 'Premium local practice with computer players.'),
+              ? (controller.serverConnected ? 'اختر طريقة اللعب وادخل إلى طاولة ورقنا بسرعة.' : 'تدرّب مع لاعبي الكمبيوتر على هذا الجهاز.')
+              : (controller.serverConnected ? 'Choose how to play and enter your Warqnaa table quickly.' : 'Practice with computer players on this device.'),
           trailing: Container(
             key: const ValueKey('r76-lobby-game-art'),
             width: 74,
@@ -9800,26 +9912,19 @@ void showGameLobby(BuildContext context, AppController controller, GameInfo game
           ]),
         ),
         const SizedBox(height: 11),
-        FilledButton.icon(
-          key: ValueKey('r36-play-now-${game.id}'),
-          icon: const Icon(Icons.play_arrow_rounded),
-          label: Text(ar ? 'العب الآن' : 'Play now'),
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-          onPressed: () {
+        _QuickTableSetup(
+          game: game,
+          controller: controller,
+          onPlay: (options) {
             final navigator = Navigator.of(context, rootNavigator: true);
             navigator.pop();
-            unawaited(openGameRoom(navigator.context, controller, game,
-              options: RoomLaunchOptions(
-                roomName: L.t(controller.localeCode, game.id),
-                playerCount: v170AllowedPlayerCounts(game.id).first,
-                botCount: v170AllowedPlayerCounts(game.id).first - 1,
-              )));
+            unawaited(openGameRoom(navigator.context, controller, game, options: options));
           },
         ),
         const SizedBox(height: 11),
         LayoutBuilder(
           builder: (context, constraints) {
-            final stacked = constraints.maxWidth < 430;
+            final stacked = constraints.maxWidth < 430 || MediaQuery.textScalerOf(context).scale(16) > 21;
             final primary = _R31LobbyActionTile(
               icon: Icons.play_arrow_rounded,
               title: L.t(controller.localeCode, 'friendly'),
@@ -9848,9 +9953,13 @@ void showGameLobby(BuildContext context, AppController controller, GameInfo game
         const SizedBox(height: 7),
         LayoutBuilder(
           builder: (context, constraints) {
-            final columns = constraints.maxWidth >= 640 ? 3 : 2;
+            final textSize = MediaQuery.textScalerOf(context).scale(14);
+            final columns = textSize > 21 && constraints.maxWidth < 430
+                ? 1
+                : constraints.maxWidth >= 640 ? 3 : 2;
             final cellWidth = (constraints.maxWidth - (columns - 1) * 8) / columns;
             final tileHeight = constraints.maxWidth < 350 ? 68.0 : 56.0;
+            final scaledTileHeight = tileHeight + (textSize - 14).clamp(0, 80) * 2;
             return GridView.count(
               key: const ValueKey('r31-lobby-tools-grid'),
               shrinkWrap: true,
@@ -9858,7 +9967,7 @@ void showGameLobby(BuildContext context, AppController controller, GameInfo game
               crossAxisCount: columns,
               crossAxisSpacing: 8,
               mainAxisSpacing: 8,
-              childAspectRatio: cellWidth / tileHeight,
+              childAspectRatio: cellWidth / scaledTileHeight,
               children: [
                 _R31LobbyTool(icon: Icons.menu_book_rounded, label: L.t(controller.localeCode, 'rules'), onTap: () => showRules(context, controller.localeCode, game.id)),
                 _R31LobbyTool(icon: Icons.leaderboard_rounded, label: L.t(controller.localeCode, 'leaderboard'), onTap: () => showLeaderboard(context, controller)),
@@ -9900,6 +10009,97 @@ BoxDecoration r76LobbyConnectionDecoration(
     borderRadius: BorderRadius.circular(14),
     border: Border.all(color: statusAccent.withValues(alpha: .40)),
   );
+}
+
+class _QuickTableSetup extends StatefulWidget {
+  const _QuickTableSetup({required this.game, required this.controller, required this.onPlay});
+
+  final GameInfo game;
+  final AppController controller;
+  final ValueChanged<RoomLaunchOptions> onPlay;
+
+  @override
+  State<_QuickTableSetup> createState() => _QuickTableSetupState();
+}
+
+class _QuickTableSetupState extends State<_QuickTableSetup> {
+  late final seatCounts = v170AllowedPlayerCounts(widget.game.id);
+  late int seats = seatCounts.first;
+  bool singleRound = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final ar = widget.controller.localeCode == 'ar';
+    final local = !widget.controller.serverConnected;
+    final supportsShortMatch = local && const {
+      'tarneeb', 'hand', 'hand_partner', 'saudi_hand', 'banakil',
+    }.contains(widget.game.id);
+    final canChooseSeats = local && seatCounts.length > 1;
+    final colors = R69PlaySurfaceColors.of(context);
+    final seatLabel = ar ? (seats == 2 ? 'لاعبان' : '$seats لاعبين') : '$seats players';
+    final matchLabel = singleRound
+        ? (ar ? 'جولة واحدة' : 'One round')
+        : (ar ? 'مباراة كاملة' : 'Full match');
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (supportsShortMatch || canChooseSeats) ...[
+        Material(
+          color: colors.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: colors.accent.withValues(alpha: .40)),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: ExpansionTile(
+            key: const ValueKey('quick-table-settings'),
+            tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+            childrenPadding: const EdgeInsetsDirectional.fromSTEB(14, 0, 14, 12),
+            expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+            leading: Icon(Icons.tune_rounded, color: colors.accent),
+            title: Text(ar ? 'إعدادات التدريب' : 'Practice settings',
+                style: TextStyle(color: colors.onSurface, fontWeight: FontWeight.w800)),
+            subtitle: Text(supportsShortMatch ? '$seatLabel • $matchLabel' : seatLabel,
+                style: TextStyle(color: colors.onSurface.withValues(alpha: .86))),
+            children: [
+              if (canChooseSeats) ...[
+                Text(ar ? 'عدد اللاعبين' : 'Players', style: const TextStyle(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 4),
+                Wrap(spacing: 8, runSpacing: 4, children: [
+                  for (final count in seatCounts)
+                    ChoiceChip(
+                      key: ValueKey('quick-table-seats-$count'),
+                      label: Text('$count'),
+                      selected: seats == count,
+                      onSelected: (_) => setState(() => seats = count),
+                    ),
+                ]),
+              ],
+              if (supportsShortMatch)
+                SwitchListTile.adaptive(
+                  key: const ValueKey('quick-table-one-round'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(ar ? 'إنهاء التدريب بعد جولة واحدة' : 'Finish practice after one round'),
+                  value: singleRound,
+                  onChanged: (value) => setState(() => singleRound = value),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+      ],
+      FilledButton.icon(
+        key: ValueKey('r36-play-now-${widget.game.id}'),
+        icon: const Icon(Icons.play_arrow_rounded),
+        label: Text(ar ? 'العب الآن' : 'Play now'),
+        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+        onPressed: () => widget.onPlay(RoomLaunchOptions(
+          roomName: L.t(widget.controller.localeCode, widget.game.id),
+          playerCount: seats,
+          botCount: seats - 1,
+          singleRound: singleRound,
+        )),
+      ),
+    ]);
+  }
 }
 
 class _R31LobbyActionTile extends StatelessWidget {
@@ -9955,9 +10155,9 @@ class _R31LobbyActionTile extends StatelessWidget {
             const SizedBox(width: 9),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: colors.onSurface, fontSize: 12.5, fontWeight: FontWeight.w900)),
+                Text(title, style: TextStyle(color: colors.onSurface, fontSize: 15, fontWeight: FontWeight.w900)),
                 const SizedBox(height: 3),
-                Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: colors.onSurface.withValues(alpha: .72), fontSize: 9, height: 1.3, fontWeight: FontWeight.w700)),
+                Text(subtitle, style: TextStyle(color: colors.onSurface.withValues(alpha: .72), fontSize: 12, height: 1.3, fontWeight: FontWeight.w700)),
               ]),
             ),
             Icon(Icons.chevron_right_rounded, color: colors.onSurface.withValues(alpha: .72), size: 18),
@@ -10652,6 +10852,20 @@ class _StorePreviewContentV183 extends StatelessWidget {
         const SizedBox(width: 8),
         Expanded(child: _StoreFact(icon: '⭐', label: 'الفئة', value: product.tierLabel(controller.localeCode))),
       ]),
+      if (controller.storeDiscountR36(product.id) > 0)
+        Builder(builder: (context) {
+          final row = controller.storeRowR36(product.id);
+          final end = DateTime.tryParse(row?['offer_ends_at']?.toString() ?? '')?.toLocal();
+          final ar = controller.localeCode == 'ar';
+          final label = ar ? 'خصم' : 'Discount';
+          final expires = ar ? 'ينتهي بالتوقيت المحلي' : 'Ends in local time';
+          final date = end == null ? '' : ' · $expires \u2066${end.toString().substring(0, 16)}\u2069';
+          return Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Text('$label ${controller.storeDiscountR36(product.id)}%$date',
+              textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold)),
+          );
+        }),
       if (product.category == 'boost') ...[
         const SizedBox(height: 8),
         _StoreFact(icon: '🚀', label: 'التفعيل', value: '×${product.multiplier} لمدة 24 ساعة • صلاحية المخزون ${boosterValidityDaysV183(product.id)} أيام'),
@@ -10673,11 +10887,12 @@ class _StorePreviewContentV183 extends StatelessWidget {
                 showToast(context,ok?'تم تفعيل ${controller.nameFor(product)}.':controller.lastStoreError ?? 'تعذر التفعيل.');
               }
             : () async {
+                final confirmedPrice = controller.priceFor(product);
                 final confirmed = await showDialog<bool>(
                   context: context,
                   builder: (dialogContext) => AlertDialog(
                     title: const Text('تأكيد الشراء'),
-                    content: Text('هل أنت متأكد أنك تريد شراء ${controller.nameFor(product)} مقابل ${formatNumber(controller.priceFor(product))} توكن؟\n\nلن يتم الخصم إلا بعد التأكيد.'),
+                    content: Text('هل أنت متأكد أنك تريد شراء ${controller.nameFor(product)} مقابل ${formatNumber(confirmedPrice)} توكن؟\n\nلن يتم الخصم إلا بعد التأكيد.'),
                     actions: [
                       TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('إلغاء')),
                       FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('نعم، شراء')),
@@ -10685,7 +10900,7 @@ class _StorePreviewContentV183 extends StatelessWidget {
                   ),
                 );
                 if (confirmed != true || !context.mounted) return;
-                final ok = await controller.buy(product);
+                final ok = await controller.buy(product, confirmedPrice: confirmedPrice);
                 if (!context.mounted) return;
                 Navigator.pop(context);
                 showToast(context, ok ? (product.category == 'boost' ? 'تمت إضافة معزز النقاط إلى المخزون. فعّله قبل انتهاء صلاحيته.' : 'تم الشراء وإضافة العنصر إلى مقتنياتك.') : (controller.lastStoreError ?? 'تعذر الشراء.'));
@@ -11320,6 +11535,7 @@ class _PrivateChatPageState extends State<PrivateChatPage> {
             itemCount: messages.length,
             itemBuilder: (_, index) {
               final message = messages[index];
+              final spoken=phraseForMessageR292(message.body);
               return Align(
                 alignment: privateChatMessageAlignmentR194(mine: message.mine),
                 child: Container(
@@ -11327,14 +11543,19 @@ class _PrivateChatPageState extends State<PrivateChatPage> {
                   margin: const EdgeInsets.only(bottom: 8),
                   padding: const EdgeInsets.fromLTRB(12, 9, 12, 7),
                   decoration: BoxDecoration(color: message.mine ? Theme.of(context).colorScheme.primary.withValues(alpha: .18) : Theme.of(context).colorScheme.surfaceContainerHighest, borderRadius: privateChatMessageBorderRadiusR194(mine: message.mine)),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(message.body, style: TextStyle(height: 1.45, color: message.mine ? colorFromHex(widget.controller.selectedChatColor) : Theme.of(context).colorScheme.onSurface, fontWeight: message.mine ? FontWeight.w800 : FontWeight.w500)), const SizedBox(height: 3), Text(message.time, style: privateChatMetadataTextStyleR195(context, highlighted: false))]),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(message.body, style: TextStyle(height: 1.45, color: message.mine ? colorFromHex(widget.controller.selectedChatColor) : Theme.of(context).colorScheme.onSurface, fontWeight: message.mine ? FontWeight.w800 : FontWeight.w500)), if(spoken!=null)PhraseSpeakButtonR292(phrase:spoken.$1,language:spoken.$2,locale:widget.controller.localeCode,soundEnabled:widget.controller.soundEnabled), const SizedBox(height: 3), Text(message.time, style: privateChatMetadataTextStyleR195(context, highlighted: false))]),
                 ),
               );
             },
           ),
         ),
         SafeArea(top: false, child: Padding(padding: const EdgeInsets.all(9), child: Row(children: [
-          IconButton(onPressed: () => showToast(context, 'اختر إيموجي أو ملصقاً.'), icon: const Icon(Icons.emoji_emotions_outlined)),
+          IconButton(tooltip:widget.controller.localeCode=='ar'?'التعبيرات':'Expressions',onPressed: loading ? null : () async {
+            final emoji=await showV166EmojiPicker(context,widget.controller);
+            if(!mounted || emoji==null)return;
+            messageController.text=appendExpressionR291(messageController.text,emoji);
+            messageController.selection=TextSelection.collapsed(offset:messageController.text.length);
+          }, icon: const Icon(Icons.emoji_emotions_outlined)),
           Expanded(child: TextField(controller: messageController, onSubmitted: (_) => send(), decoration: const InputDecoration(hintText: 'اكتب رسالة...'))),
           const SizedBox(width: 6),
           IconButton.filled(onPressed: loading ? null : send, icon: const Icon(Icons.send_rounded)),

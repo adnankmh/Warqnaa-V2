@@ -33,6 +33,10 @@
   <title>Warqnaa — ورقنا | ألعاب ورق اجتماعية عربية</title>
   <style>
     html,body{margin:0;width:100%;min-width:100%;height:100%;min-height:100%;background:#05111f;overflow:hidden;overscroll-behavior:none;font-family:Arial,sans-serif}body>flt-glass-pane,body>flutter-view,flt-glass-pane,flutter-view{width:100%!important;height:100%!important;inset:0!important}
+    #launch{position:fixed;inset:0;z-index:99997;display:grid;place-content:center;justify-items:center;gap:12px;background:radial-gradient(ellipse at top,#153c60,#061525 65%);color:#eef7ff;text-align:center;padding:20px}
+    #launch img{width:88px;height:88px;border-radius:22px}
+    #launch p{margin:0;line-height:1.6}
+    #launch-retry{padding:10px 18px;border:1px solid #88c9ff;border-radius:12px;background:#174c78;color:white;cursor:pointer;font:inherit}
     #install-card{position:fixed;z-index:99999;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));display:none;align-items:center;gap:10px;padding:12px 14px;border:1px solid rgba(240,194,94,.48);border-radius:18px;background:linear-gradient(135deg,rgba(8,30,53,.97),rgba(4,18,34,.97));color:#fff;box-shadow:0 18px 45px rgba(0,0,0,.48);backdrop-filter:blur(16px)}
     #install-card .mark{width:45px;height:45px;border-radius:14px;background:#0a604a;display:grid;place-items:center;border:1px solid #eec35f;overflow:hidden}#install-card .mark img{width:100%;height:100%;object-fit:contain}
     #install-card .copy{flex:1;min-width:0}.copy b{display:block;font-size:14px}.copy span{display:block;color:#b9c5d3;font-size:11px;margin-top:3px;line-height:1.35}
@@ -43,6 +47,31 @@
   </style>
 </head>
 <body>
+  <section id="launch" aria-label="ورقنا">
+    <img src="icons/Icon-192.png" alt="">
+    <p id="launch-status" role="status">جارٍ فتح ورقنا…</p>
+    <button id="launch-retry" type="button" hidden>إعادة المحاولة</button>
+  </section>
+  <script>
+    const launch = document.getElementById('launch');
+    const launchStatus = document.getElementById('launch-status');
+    const launchRetry = document.getElementById('launch-retry');
+    const showRetry = (message) => {
+      if (!launch.isConnected) return;
+      launchStatus.textContent = message;
+      launchRetry.hidden = false;
+    };
+    const slowLaunch = setTimeout(() => showRetry('استغرق فتح اللعبة وقتًا أطول من المعتاد.'), 18000);
+    window.showLaunchRetry = () => {
+      clearTimeout(slowLaunch);
+      showRetry('تعذّر فتح اللعبة. تحقّق من اتصالك وأعد المحاولة.');
+    };
+    launchRetry.addEventListener('click', () => location.reload());
+    window.addEventListener('flutter-first-frame', () => {
+      clearTimeout(slowLaunch);
+      launch.remove();
+    }, {once:true});
+  </script>
   <div id="install-card">
     <div class="mark"><img src="icons/Icon-192.png" alt="Warqnaa"></div>
     <div class="copy"><b>ثبّت تطبيق ورقنا</b><span>افتحه من الشاشة الرئيسية بملء الشاشة مثل التطبيق.</span></div>
@@ -70,6 +99,6 @@
     window.addEventListener('appinstalled', () => { installCard.style.display='none'; iosTip.style.display='none'; });
   </script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"Warqnaa — ورقنا","alternateName":"ورقنا","url":"https://adnankmh.github.io/Warqnaa/","image":"https://adnankmh.github.io/Warqnaa/icons/Icon-512.png","description":"منصة ألعاب ورق اجتماعية عربية تشمل الطرنيب والهاند والبناكل والتركس والبلوت.","applicationCategory":"GameApplication","operatingSystem":"Web, Android, iOS","inLanguage":["ar","en","de","tr","fr","es"],"genre":["Card game","Social game"]}</script>
-  <script src="flutter_bootstrap.js" async></script>
+  <script src="flutter_bootstrap.js" onerror="window.showLaunchRetry()" async></script>
 </body>
 </html>

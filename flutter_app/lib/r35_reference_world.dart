@@ -185,7 +185,10 @@ class R51FeaturedGamesAndTournaments extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ar = controller.localeCode == 'ar';
-    final games = customerGamesR101.take(6).toList(growable: false);
+    final pinned = controller.homeGames;
+    final pinnedIds = pinned.map((game) => game.id).toSet();
+    final games = [...pinned, ...customerGamesR101.where((game) => !pinnedIds.contains(game.id))]
+        .take(6).toList(growable: false);
     return LayoutBuilder(builder: (context, featured) {
       final stacked = featured.maxWidth < 760;
       final gameColumns = stacked
@@ -206,10 +209,14 @@ class R51FeaturedGamesAndTournaments extends StatelessWidget {
             crossAxisSpacing: 9,
             mainAxisSpacing: 9,
             childAspectRatio: .84,
+            mainAxisExtent: MediaQuery.textScalerOf(context).scale(16) > 24
+                ? 96 + R35ArtGameCard.labelHeight(context)
+                : null,
           ),
           itemBuilder: (context, index) => R35ArtGameCard(
             game: games[index],
             locale: controller.localeCode,
+            favorite: pinnedIds.contains(games[index].id),
             onTap: () => showGameLobby(context, controller, games[index]),
           ),
         ),
@@ -295,7 +302,7 @@ class R35ReferencePanel extends StatelessWidget {
     decoration: BoxDecoration(
       borderRadius: BorderRadius.circular(19),
       gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-        colors: <Color>[Color(0xFF0F9DEB), Color(0xFF086FC8), Color(0xFF084D99)]),
+        colors: <Color>[Color(0xFF0B5C97), Color(0xFF084982), Color(0xFF073360)]),
       border: Border.all(color: R35ReferenceColors.cyan.withValues(alpha: .84), width: 1.5),
       boxShadow: <BoxShadow>[
         BoxShadow(color: R35ReferenceColors.deep.withValues(alpha: .34),
@@ -308,13 +315,13 @@ class R35ReferencePanel extends StatelessWidget {
         Row(children: <Widget>[
           Icon(icon, size: 22, color: R35ReferenceColors.paleGold),
           const SizedBox(width: 7),
-          Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+          Expanded(child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis,
             style: const TextStyle(color: R35ReferenceColors.white, fontSize: 16.5, fontWeight: FontWeight.w900))),
           if (actionLabel != null && onAction != null)
-            TextButton(onPressed: onAction,
+            Flexible(child: Align(alignment: AlignmentDirectional.centerEnd, child: TextButton(onPressed: onAction,
               style: TextButton.styleFrom(foregroundColor: R35ReferenceColors.paleGold,
                 minimumSize: const Size(44, 44), padding: const EdgeInsets.symmetric(horizontal: 10)),
-              child: Text(actionLabel!, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900))),
+              child: Text(actionLabel!, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900))))),
         ]),
         const SizedBox(height: 10),
         child,
@@ -398,10 +405,14 @@ class R35ChampionBanner extends StatelessWidget {
 }
 
 class R35ArtGameCard extends StatelessWidget {
-  const R35ArtGameCard({super.key, required this.game, required this.locale, required this.onTap});
+  const R35ArtGameCard({super.key, required this.game, required this.locale, required this.onTap, this.favorite = false});
   final GameInfo game;
   final String locale;
   final VoidCallback onTap;
+  final bool favorite;
+
+  static double labelHeight(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(16) * 2.5 + 8;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -415,7 +426,7 @@ class R35ArtGameCard extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(13),
-          border: Border.all(color: R35ReferenceColors.paleGold.withValues(alpha: .88), width: 1.3),
+          border: Border.all(color: favorite ? R35ReferenceColors.gold : R35ReferenceColors.cyan.withValues(alpha: .78), width: 1.3),
           gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
             colors: <Color>[Color(0xFF23BAFF), Color(0xFF0B74D2), Color(0xFF052C75)]),
           boxShadow: <BoxShadow>[BoxShadow(
@@ -424,20 +435,36 @@ class R35ArtGameCard extends StatelessWidget {
         ),
         child: Column(children: <Widget>[
           Expanded(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
-              child: Image.asset(
-                r101GameArtAsset(game.id),
-                fit: BoxFit.contain,
-                filterQuality: FilterQuality.high,
-                errorBuilder: (_, __, ___) => R34GameEmblem(gameId: game.id, compact: true),
+            child: Stack(fit: StackFit.expand, children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
+                child: Image.asset(
+                  r101GameArtAsset(game.id),
+                  fit: BoxFit.contain,
+                  filterQuality: FilterQuality.high,
+                  errorBuilder: (_, __, ___) => R34GameEmblem(gameId: game.id, compact: true),
+                ),
               ),
-            ),
+              if (favorite)
+                PositionedDirectional(
+                  top: 4, end: 4,
+                  child: ExcludeSemantics(child: DecoratedBox(
+                    decoration: const BoxDecoration(shape: BoxShape.circle, color: R35ReferenceColors.navy),
+                    child: const Padding(padding: EdgeInsets.all(3),
+                      child: Icon(Icons.star_rounded, size: 14, color: R35ReferenceColors.gold)),
+                  )),
+                ),
+            ]),
           ),
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 8),
-            color: const Color(0xD9042D75),
+            height: labelHeight(context),
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 5),
+            decoration: const BoxDecoration(
+              color: R35ReferenceColors.navy,
+              border: Border(top: BorderSide(color: Color(0xff447ba4))),
+            ),
             child: Text(L.t(locale, game.id), textAlign: TextAlign.center,
               maxLines: 2, overflow: TextOverflow.ellipsis,
               style: const TextStyle(color: Colors.white, fontSize: 16, height: 1.25, fontWeight: FontWeight.w900)),
@@ -674,7 +701,17 @@ class R35StoreTreasureStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final ar = controller.localeCode == 'ar';
     final colors = Theme.of(context).colorScheme;
-    final samples = products.where((product) =>
+    Color readable(Color ink) {
+      final background = colors.surfaceContainer.computeLuminance();
+      final foreground = ink.computeLuminance();
+      final ratio = (foreground + .05) / (background + .05);
+      if (ratio >= 4.5 || ratio <= 1 / 4.5) return ink;
+      return background > .179 ? Colors.black : Colors.white;
+    }
+    final catalogue = controller.storeProductsR36;
+    final discounted = catalogue.where((p) => controller.storeDiscountR36(p.id) > 0);
+    final regular = catalogue.where((p) => controller.storeDiscountR36(p.id) == 0);
+    final samples = discounted.followedBy(regular).where((product) =>
       controller.isStoreProductVisible(product) &&
       <String>{'tables', 'cards', 'boost', 'pasha', 'covers'}.contains(product.category)
     ).take(3).toList(growable: false);
@@ -696,12 +733,12 @@ class R35StoreTreasureStrip extends StatelessWidget {
             Text(
               ar ? 'مقتنيات وعروض خاصة' : 'Premium items and special offers',
               key: const ValueKey('r150-reference-store-title'),
-              style: TextStyle(color: colors.onSurface, fontSize: 17, fontWeight: FontWeight.w900),
+              style: TextStyle(color: readable(colors.onSurface), fontSize: 17, fontWeight: FontWeight.w900),
             ),
             Text(
               ar ? 'مقتنيات المتجر الحقيقية بأسعارها الفعلية' : 'Actual catalogue items with verified prices',
               key: const ValueKey('r150-reference-store-subtitle'),
-              style: TextStyle(color: colors.onSurfaceVariant, fontSize: 11.5, height: 1.35, fontWeight: FontWeight.w700),
+              style: TextStyle(color: readable(colors.onSurfaceVariant), fontSize: 11.5, height: 1.35, fontWeight: FontWeight.w700),
             ),
           ])),
           IconButton(
@@ -794,7 +831,7 @@ class R35StoreTreasureTile extends StatelessWidget {
     final price = controller.priceFor(product);
     return Semantics(
       button: true,
-      label: product.name(controller.localeCode),
+      label: controller.nameFor(product),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(13),
@@ -815,15 +852,16 @@ class R35StoreTreasureTile extends StatelessWidget {
                   BoxShadow(color: R35ReferenceColors.gold.withValues(alpha: .31), blurRadius: 12),
                 ],
               ),
-              child: Center(child: Text(product.icon, maxLines: 1,
-                style: const TextStyle(fontSize: 26))),
+              child: Center(child: product.category == 'cards'
+                  ? PremiumCardBack(cardBackId: product.id, width: 24, height: 36)
+                  : Text(product.icon, maxLines: 1, style: const TextStyle(fontSize: 26))),
             ),
             const SizedBox(height: 8),
             SizedBox(
               height: 44,
               child: Center(
                 child: Text(
-                  product.name(controller.localeCode),
+                  controller.nameFor(product),
                   textAlign: TextAlign.center,
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,

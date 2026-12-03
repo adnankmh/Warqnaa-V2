@@ -46,6 +46,10 @@ class R36MissionOfferPeriodsTest extends TestCase
         $this->assertSame($offer->ends_at->toIso8601String(),$quote['offer_ends_at']);
         $offer->update(['starts_at'=>now()->subDay(),'ends_at'=>now()->addDays(6)]);
         $this->assertSame('weekly',$service->quote($item)['offer_cadence']);
+        $offer->update(['ends_at'=>now()->addDays(29)]);
+        $this->assertSame('monthly',$service->quote($item)['offer_cadence']);
+        $offer->update(['ends_at'=>now()->addDays(13)]);
+        $this->assertSame('event',$service->quote($item)['offer_cadence']);
         $offer->update(['ends_at'=>now()->subSecond()]);
         $this->assertSame(400,$service->quote($item)['price']);
         $this->assertNull($service->quote($item)['offer_cadence']);

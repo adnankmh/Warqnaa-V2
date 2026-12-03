@@ -31,10 +31,24 @@ class MobileCommerceController extends Controller
 
         $receipt=PurchaseReceipt::where('provider',$data['provider'])->where('receipt_token',$data['receipt_token'])->first();
         if($receipt){
+            abort_unless((int)$receipt->user_id === (int)$request->user()->id
+                && $receipt->package_key === $data['package_key']
+                && $receipt->product_id === $data['product_id'], 409);
             return response()->json(['ok'=>$receipt->status==='verified','status'=>$receipt->status,'receipt_id'=>$receipt->id,'duplicate'=>true]);
         }
         $check=$verifier->verify($data['provider'],$data['product_id'],$data['receipt_token']);
         $user=$request->user();
+        if ($data['provider'] === 'web' && str_starts_with($data['receipt_token'], 'pi_')) {
+            $payment = $check['payload'] ?? [];
+            // Incomplete checks must remain retryable, without claiming the receipt.
+            abort_unless(($payment['provider'] ?? '') === 'stripe' && !empty($check['verified'])
+                && ($check['transaction_id'] ?? '') === $data['receipt_token']
+                && ($payment['player_id'] ?? '') === (string)$user->id
+                && ($payment['amount_received'] ?? -1) === (int)$package['price_minor']
+                && strtoupper($payment['currency'] ?? '') === strtoupper($package['currency'] ?? 'USD')
+                && ($payment['live'] ?? false) === !(bool)config('warqna_commerce.sandbox', false),
+                422, 'تعذر مطابقة الدفع مع الحساب وسعر الحزمة. تحقق من حالة العملية.');
+        }
         $receipt=DB::transaction(function() use($user,$data,$package,$check,$wallet){
             $row=PurchaseReceipt::create([
                 'user_id'=>$user->id,'provider'=>$data['provider'],'package_key'=>$data['package_key'],

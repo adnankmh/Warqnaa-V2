@@ -14,7 +14,7 @@ class ReceiptVerificationService
 {
     public function verify(string $provider, string $productId, string $receiptToken): array
     {
-        if ((bool)config('warqna_commerce.sandbox', false) && str_starts_with($receiptToken,'sandbox:')) {
+        if (app()->environment('local','testing') && (bool)config('warqna_commerce.sandbox', false) && str_starts_with($receiptToken,'sandbox:')) {
             return [
                 'verified'=>true,
                 'status'=>'verified',
@@ -58,6 +58,10 @@ class ReceiptVerificationService
             $payload = (array)$response->json();
             $metadataProduct = (string)(data_get($payload, 'metadata.warqnaa_product_id') ?: data_get($payload, 'metadata.product_id') ?: '');
             $verified = ($payload['status'] ?? null) === 'succeeded'
+                && ($payload['id'] ?? null) === $receiptToken
+                && is_bool($payload['livemode'] ?? null)
+                && (!app()->environment('production') || $payload['livemode'])
+                && is_int($payload['amount_received'] ?? null) && $payload['amount_received'] > 0
                 && $metadataProduct !== ''
                 && hash_equals($productId, $metadataProduct);
             return [
@@ -67,6 +71,8 @@ class ReceiptVerificationService
                 'reason'=>$verified ? null : 'stripe_payment_or_product_mismatch',
                 'payload'=>[
                     'provider'=>'stripe',
+                    'player_id'=>(string)data_get($payload,'metadata.warqnaa_user_id',''),
+                    'live'=>($payload['livemode'] ?? false) === true,
                     'product_id'=>$metadataProduct,
                     'amount_received'=>(int)($payload['amount_received'] ?? 0),
                     'currency'=>(string)($payload['currency'] ?? ''),

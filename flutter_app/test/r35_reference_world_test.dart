@@ -355,7 +355,7 @@ void main() {
     expect(badge.style?.fontSize, 11.5);
     expect(badge.style?.height, 1.2);
     expect(badge.style?.fontWeight, FontWeight.w900);
-    expect(tester.getSize(find.widgetWithText(FilledButton, 'Buy')).height,
+    expect(tester.getSize(find.widgetWithText(FilledButton, 'Details')).height,
         greaterThanOrEqualTo(44));
     expect(tester.takeException(), isNull);
   });

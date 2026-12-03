@@ -404,3 +404,125 @@ class _R36MeldWorkspaceState extends State<R36MeldWorkspace> {
     );
   }
 }
+
+/// A private draft on the table. Each copy of a repeated card has its own key.
+typedef _RackCard = (String, int);
+
+class _TableGroupRack extends StatefulWidget {
+  const _TableGroupRack({super.key, required this.cards, required this.ar,
+    required this.busy, required this.canMeld, required this.buildHand,
+    required this.onMeld, required this.onPlaced});
+  final List<String> cards;
+  final bool ar, busy, canMeld;
+  final Widget Function(ValueChanged<int>, int?) buildHand;
+  final ValueChanged<List<List<String>>> onMeld;
+  final VoidCallback onPlaced;
+
+  @override
+  State<_TableGroupRack> createState() => _TableGroupRackState();
+}
+
+class _TableGroupRackState extends State<_TableGroupRack> {
+  final slots = List.generate(8, (_) => <_RackCard>[]);
+  _RackCard? picked;
+
+  List<_RackCard> get copies {
+    final seen = <String, int>{};
+    return [for (final card in widget.cards)
+      (card, seen.update(card, (n) => n + 1, ifAbsent: () => 1))];
+  }
+
+  @override
+  void didUpdateWidget(_TableGroupRack oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final owned = copies.toSet();
+    for (final slot in slots) {
+      slot.removeWhere((card) => !owned.contains(card));
+    }
+    if (!owned.contains(picked)) picked = null;
+  }
+
+  void place(_RackCard card, int target) {
+    if (widget.busy || !copies.contains(card) || slots[target].length >= 13) return;
+    setState(() {
+      for (final slot in slots) {
+        slot.remove(card);
+      }
+      slots[target].add(card);
+      picked = null;
+    });
+    widget.onPlaced();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cards = copies;
+    final groups = slots.where((s) => s.isNotEmpty).toList();
+    final count = (slots.lastIndexWhere((s) => s.isNotEmpty) + 2).clamp(3, 8);
+    final ar = widget.ar;
+    final index = picked == null ? -1 : cards.indexOf(picked!);
+    final ready = widget.canMeld && !widget.busy && groups.isNotEmpty &&
+        groups.every((group) => group.length >= 3);
+    return Column(children: [
+      widget.buildHand((i) => setState(() => picked = cards[i] == picked ? null : cards[i]),
+          index < 0 ? null : index),
+      Container(
+        margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        padding: const EdgeInsets.all(8),
+        constraints: const BoxConstraints(maxWidth: 860),
+        decoration: BoxDecoration(color: const Color(0xff102e50), borderRadius: BorderRadius.circular(12)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            Text(ar ? 'مجموعاتي' : 'My groups', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            TextButton(onPressed: ready ? () => widget.onMeld([
+              for (final group in groups) [for (final card in group) card.$1],
+            ]) : null, style: TextButton.styleFrom(foregroundColor: Colors.amberAccent,
+              disabledForegroundColor: Colors.white60), child: Text(ar ? 'نزّل المجموعات' : 'Meld groups')),
+          ]),
+          Text(ar ? 'اختر ورقة ثم خانة، أو اسحبها إليها.' : 'Pick a card and a slot, or drag it there.',
+            style: const TextStyle(color: Colors.white, fontSize: 12)),
+          const SizedBox(height: 5),
+          LayoutBuilder(builder: (context, box) {
+            final columns = box.maxWidth < 470 ? 2 : 3;
+            final width = (box.maxWidth - 6 * (columns - 1)) / columns;
+            return Wrap(spacing: 6, runSpacing: 6, children: [
+              for (int i = 0; i < count; i++)
+                SizedBox(width: width, child: DragTarget<int>(
+                  onWillAcceptWithDetails: (d) => !widget.busy && d.data >= 0 && d.data < cards.length && slots[i].length < 13,
+                  onAcceptWithDetails: (d) => place(cards[d.data], i),
+                  builder: (context, hovering, _) => Material(
+                    color: hovering.isEmpty ? const Color(0xff1b4268) : const Color(0xff326491),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8),
+                      side: BorderSide(color: hovering.isEmpty ? const Color(0xff6796bc) : Colors.amber)),
+                    child: InkWell(
+                      key: ValueKey('table-group-$i'),
+                      onTap: picked == null || widget.busy ? null : () => place(picked!, i),
+                      child: Container(constraints: const BoxConstraints(minHeight: 45),
+                        padding: const EdgeInsets.all(5),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(ar ? 'مجموعة ${i + 1}' : 'Group ${i + 1}',
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                          if (slots[i].isNotEmpty)
+                            Wrap(spacing: 3, runSpacing: 3, children: [
+                              for (final card in slots[i])
+                                LongPressDraggable<int>(data: cards.indexOf(card),
+                                  maxSimultaneousDrags: widget.busy ? 0 : 1,
+                                  feedback: Material(child: Text(r52CardLabel(card.$1))),
+                                  child: ActionChip(
+                                    visualDensity: VisualDensity.compact,
+                                    tooltip: ar ? 'إخراج الورقة من المجموعة' : 'Remove card from group',
+                                    label: Text(r52CardLabel(card.$1)),
+                                    onPressed: widget.busy ? null : () => setState(() => slots[i].remove(card)),
+                                  )),
+                            ]),
+                        ])),
+                    ),
+                  ),
+                )),
+            ]);
+          }),
+        ]),
+      ),
+    ]);
+  }
+}

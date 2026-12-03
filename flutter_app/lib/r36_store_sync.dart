@@ -73,7 +73,14 @@ extension R36ServerStore on AppController {
     }).toList(growable:false);
   }
 
-  Map<String,dynamic>? storeRowR36(String key) => serverConnected?serverStoreR36[key]:null;
+  Map<String,dynamic>? storeRowR36(String key) {
+    final row = serverConnected ? serverStoreR36[key] : null;
+    if (row == null || row['offer_ends_at'] == null) return row;
+    final end = DateTime.tryParse(row['offer_ends_at'].toString());
+    if (end == null || end.isAfter(DateTime.now())) return row;
+    return {...row, 'price': row['original_price'] ?? row['price'],
+      'discount_percent': 0, 'offer_cadence': null, 'offer_key': null};
+  }
   Color? storeGradientR36(StoreProduct product,int index) {
     final payload=storeRowR36(product.id)?['payload'];
     final gradient=payload is Map?payload['gradient']:null;
