@@ -6,6 +6,7 @@
 .r52-rewards{background:linear-gradient(145deg,#12659d,#082b51);color:#fff;border:1px solid #63e3fa;border-radius:22px;padding:clamp(16px,3vw,30px);margin:16px 0;box-shadow:0 10px 30px #06234444}
 .r52-rewards h2{color:#ffe6a7;font-size:clamp(22px,3vw,30px)}.r52-prizes{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}.r52-prize{border:1px solid #7cceec;border-radius:16px;background:#124e7a;padding:16px;text-align:center}.r52-prize strong{display:block;font-size:17px;line-height:1.5}.r52-prize small{display:block;color:#d7efff}.r52-icon{display:block;font-size:34px;margin-bottom:8px}.r52-rewards button{min-height:48px;font-size:16px;padding:10px 20px;margin:8px 4px;border-radius:14px}.r52-reward-result{animation:r52-reveal .5s ease-out;border:2px solid #ffd365}.r52-error{background:#651c30;padding:12px;border-radius:12px}.r52-rewards form{display:inline-block}@keyframes r52-reveal{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}@media(prefers-reduced-motion:reduce){.r52-reward-result{animation:none}}
 </style>
+@include('rewards.daily-pack')
 @if(session('r52_reward'))
  <section class="r52-rewards r52-reward-result" role="status" aria-live="polite">
   <span class="r52-icon" aria-hidden="true">{{ session('r52_reward.icon','🎁') }}</span>

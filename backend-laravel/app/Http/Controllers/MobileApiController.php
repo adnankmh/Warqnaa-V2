@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\{AdminDesignerEntity,ChallengeDefinition,Club,CompetitionTicket,DailyPackClaim,DailyRewardClaim,Game,InventoryItem,Profile,RewardedAdClaim,Room,StoreItem,Tournament,User,Wallet};
+use App\Models\{AdminDesignerEntity,ChallengeDefinition,Club,CompetitionTicket,DailyRewardClaim,Game,InventoryItem,Profile,RewardedAdClaim,Room,StoreItem,Tournament,User,Wallet};
 use App\Services\Wallet\WalletService;
 use App\Services\Platform\ProductionConfigService;
 use App\Services\Account\AccountCancellationService;
@@ -634,12 +634,10 @@ class MobileApiController extends Controller
     /** @return array<string,mixed> */
     private function dailyPackPayload(int $userId): array
     {
-        $claim = DailyPackClaim::where('user_id', $userId)->latest('claim_date')->first();
-        return [
-            'available'=>!$claim || !$claim->claim_date?->isToday(),
-            'last_opened'=>$claim?->claim_date?->toDateString(),
-            'last_reward'=>data_get($claim?->payload, 'label_ar'),
-        ];
+        $status = app(\App\Services\WarqnaPro\DailyPackService::class)->status($userId);
+        // The bootstrap contract uses a calendar date for existing mobile clients.
+        $status['last_opened'] = $status['last_opened_date'];
+        return $status;
     }
 
     /** @return array<string,mixed> */

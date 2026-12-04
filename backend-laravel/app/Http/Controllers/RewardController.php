@@ -2,18 +2,30 @@
 namespace App\Http\Controllers;
 
 use App\Models\{DailyRewardClaim,Wallet,PrizeBox};
-use App\Services\WarqnaPro\{DailyRewardService,LuckyWheelService,PrizeBoxService};
+use App\Services\WarqnaPro\{DailyPackService,DailyRewardService,LuckyWheelService,PrizeBoxService};
 use Illuminate\Http\Request;
 
 class RewardController
 {
- public function index(LuckyWheelService $wheelService, PrizeBoxService $boxService)
+ public function index(LuckyWheelService $wheelService, PrizeBoxService $boxService, DailyPackService $packService)
  {
   $today=DailyRewardClaim::where('user_id',auth()->id())->whereDate('claim_date',today())->first();
   $claims=DailyRewardClaim::where('user_id',auth()->id())->latest()->limit(14)->get();
   $wheel=$wheelService->center(auth()->user());
   $boxes=$boxService->center(auth()->user());
-  return view('rewards.index',compact('today','claims','wheel','boxes'));
+  $pack=$packService->status(auth()->id(), true);
+  return view('rewards.index',compact('today','claims','wheel','boxes','pack'));
+ }
+
+ public function openPack(Request $request, DailyPackService $service)
+ {
+     try {
+         $reward = $service->open($request->user());
+     } catch (\App\Services\WarqnaPro\DailyPackUnavailable $error) {
+         return redirect()->to(route('rewards').'#daily-pack')
+             ->withErrors(['pack' => $error->getMessage()]);
+     }
+     return redirect()->to(route('rewards').'#daily-pack')->with('pack_received', $reward['claim_id']);
  }
 
  public function spin(Request $r, LuckyWheelService $service)

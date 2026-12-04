@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\{AdminDesignerEntity,ChallengeDefinition,CompetitionTicket,DailyPackClaim,PrizeBox,Tournament};
+use App\Models\{AdminDesignerEntity,ChallengeDefinition,CompetitionTicket,PrizeBox,Tournament};
 use App\Services\WarqnaPro\{ChallengeService,ChallengeRoadService,CompetitionService,DailyPackService,LuckyWheelService,PrizeBoxService,LiveOpsService};
 use Illuminate\Http\Request;
 use RuntimeException;
@@ -71,8 +71,8 @@ class MobileEngagementController extends Controller
     {
         try {
             $reward = $packs->open($request->user());
-        } catch (RuntimeException $e) {
-            return response()->json(['ok'=>false,'message'=>$e->getMessage()], 409);
+        } catch (\App\Services\WarqnaPro\DailyPackUnavailable $e) {
+            return response()->json(['ok'=>false,'message'=>$e->getMessage(),'daily_pack'=>$packs->status($request->user()->id)], 409);
         }
         return response()->json([
             'ok'=>true,
@@ -155,17 +155,8 @@ class MobileEngagementController extends Controller
     /** @return array<string,mixed> */
     private function packStatus(int $userId): array
     {
-        $claim = DailyPackClaim::where('user_id', $userId)->latest('claim_date')->first();
-        $nextAvailable = $claim?->created_at?->copy()->addHours(DailyPackService::CLAIM_COOLDOWN_HOURS);
-        return [
-            'available'=>!$nextAvailable || $nextAvailable->isPast(),
-            'last_opened'=>$claim?->created_at?->toIso8601String(),
-            'last_reward'=>data_get($claim?->payload, 'label_ar'),
-            'last_rarity'=>data_get($claim?->payload, 'rarity'),
-            'next_available_at'=>$nextAvailable?->toIso8601String(),
-            'cooldown_hours'=>DailyPackService::CLAIM_COOLDOWN_HOURS,
-            'possible_rewards'=>DailyPackService::catalog(),
-        ];
+        return app(DailyPackService::class)->status($userId, true)
+            + ['possible_rewards' => DailyPackService::catalog()];
     }
 
     /** @return array<string,mixed> */

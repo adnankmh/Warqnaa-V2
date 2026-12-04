@@ -29,6 +29,8 @@ $emojiTiers=['all'=>$t['all'],'free'=>$t['free'],'laugh'=>$t['laugh'],'happy'=>$
 $firstActive='pasha';
 foreach($labels as $k=>$v){ if($k!=='inventory' && (($items[$k] ?? collect())->count())){ $firstActive=$k; break; } }
 @endphp
+<a class="btn" href="{{ route('rewards') }}#daily-pack">🎁 {{ $isAr ? 'الحزمة اليومية وسجل جوائزي' : 'Daily pack and reward history' }}</a>
+
 
 <section class="store-separated-v127" id="storeV127" data-warqna-store-contract="v158">
  <header class="store-separated-hero-v127">

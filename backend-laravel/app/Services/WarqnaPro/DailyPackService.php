@@ -5,7 +5,6 @@ namespace App\Services\WarqnaPro;
 use App\Models\{CompetitionTicket,DailyPackClaim,InventoryItem,StoreItem,User};
 use App\Services\Wallet\WalletService;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 
 class DailyPackService
 {
@@ -13,24 +12,80 @@ class DailyPackService
 
     public function __construct(private readonly WalletService $wallet) {}
 
-    /** @return array<string,mixed> */
+    public function status(int $userId, bool $includeHistory = false): array
+    {
+        $claims = DailyPackClaim::where('user_id', $userId)
+            ->orderByDesc('claim_date')->orderByDesc('id')->limit($includeHistory ? 8 : 1)->get();
+        $last = $claims->first();
+        $next = $this->nextOpening($last);
+        $status = [
+            'available' => !$next || now()->greaterThanOrEqualTo($next),
+            'last_opened' => $last?->created_at?->toIso8601String(),
+            'last_opened_date' => $last?->claim_date?->toDateString(),
+            'last_reward' => data_get($last?->payload, 'label_ar'),
+            'last_rarity' => data_get($last?->payload, 'rarity'),
+            'next_available_at' => $next?->toIso8601String(),
+            'cooldown_hours' => self::CLAIM_COOLDOWN_HOURS,
+        ];
+        if ($includeHistory) {
+            $status['history'] = $claims->map(fn (DailyPackClaim $claim) => [
+                'id' => $claim->id,
+                'type' => $claim->reward_type,
+                'label_ar' => data_get($claim->payload, 'label_ar') ?: 'جائزة الحزمة',
+                'label_en' => data_get($claim->payload, 'label_en') ?: $this->englishLabel($claim),
+                'icon' => data_get($claim->payload, 'icon') ?: '🎁',
+                'opened_at' => $claim->created_at?->toIso8601String(),
+                'expires_at' => $claim->expires_at?->toIso8601String(),
+            ])->all();
+        }
+        return $status;
+    }
+
+    private function englishLabel(DailyPackClaim $claim): string
+    {
+        return match ($claim->reward_type) {
+            'tokens' => number_format((int)$claim->reward_key).' tokens',
+            'ticket' => 'Tournament ticket · '.number_format((int)$claim->reward_key),
+            'player_color', 'name_color' => 'Player name color',
+            'chat_color' => 'Chat text color',
+            'xp_booster' => 'XP ×'.$claim->reward_key,
+            'table' => 'Table skin',
+            default => 'Pack reward',
+        };
+    }
+
+    private function nextOpening(?DailyPackClaim $claim): ?\Carbon\CarbonInterface
+    {
+        if (!$claim) return null;
+        // One grant per server calendar day, at least twelve hours apart.
+        $nextDay = $claim->claim_date->copy()->addDay()->startOfDay();
+        $cooldown = $claim->created_at?->copy()->addHours(self::CLAIM_COOLDOWN_HOURS);
+        return $cooldown && $cooldown->greaterThan($nextDay) ? $cooldown : $nextDay;
+    }
+
     public function open(User $user, ?array $forcedReward = null): array
     {
-        $today = now()->toDateString();
-        $latestClaim = DailyPackClaim::where('user_id', $user->id)->latest('created_at')->first();
-        $nextClaimAt = $latestClaim?->created_at?->copy()?->addHours(self::CLAIM_COOLDOWN_HOURS);
-        if ($nextClaimAt && $nextClaimAt->isFuture()) {
-            throw new RuntimeException('حزمة الجوائز والصندوق المجاني متاحان كل 12 ساعة.');
-        }
-
-        $reward = $forcedReward ?: $this->weighted(self::catalog());
-        $reward['opened_at'] = now()->toIso8601String();
-        $durationHours = max(0, (int)($reward['duration_hours'] ?? 0));
-        $expires = $durationHours > 0 ? now()->addHours($durationHours) : null;
-        $reward['expires_at'] = $expires?->toIso8601String();
-        $inventoryPayload = null;
-
-        DB::transaction(function () use ($user, $today, &$reward, $expires, $durationHours, &$inventoryPayload) {
+        return DB::transaction(function () use ($user, $forcedReward) {
+            User::whereKey($user->id)->lockForUpdate()->firstOrFail();
+            $latest = DailyPackClaim::where('user_id', $user->id)
+                ->orderByDesc('claim_date')->orderByDesc('id')->lockForUpdate()->first();
+            $next = $this->nextOpening($latest);
+            $opened = now();
+            if ($next && $opened->lessThan($next)) {
+                $time = $next->format('Y-m-d H:i T');
+                throw new DailyPackUnavailable(app()->isLocale('ar')
+                    ? 'موعد الحزمة التالية '.$time
+                    : 'Your next pack opens at '.$time);
+            }
+            $today = $opened->toDateString();
+            $reward = $forcedReward ?: $this->weighted(self::catalog());
+            // Existing clients already understand name_color and apply it immediately.
+            if ($reward['type'] === 'player_color') $reward['type'] = 'name_color';
+            $reward['opened_at'] = $opened->toIso8601String();
+            $durationHours = max(0, (int)($reward['duration_hours'] ?? 0));
+            $expires = $durationHours ? $opened->copy()->addHours($durationHours) : null;
+            $reward['expires_at'] = $expires?->toIso8601String();
+            $inventoryPayload = null;
             $profile = $user->profile()->firstOrCreate(
                 ['user_id'=>$user->id],
                 ['display_name'=>$user->username,'country_code'=>'PS','country_name'=>'Palestine']
@@ -84,7 +139,7 @@ class DailyPackService
                     break;
             }
 
-            DailyPackClaim::create([
+            $claim = DailyPackClaim::create([
                 'user_id'=>$user->id,
                 'claim_date'=>$today,
                 'reward_type'=>$reward['type'],
@@ -93,11 +148,12 @@ class DailyPackService
                 'expires_at'=>$expires,
                 'payload'=>$reward,
             ]);
-        });
-
-        $reward['inventory_item'] = $inventoryPayload;
-        $reward['next_claim_after_hours'] = self::CLAIM_COOLDOWN_HOURS;
-        return $reward;
+            $reward['inventory_item'] = $inventoryPayload;
+            $reward['claim_id'] = $claim->id;
+            $reward['next_claim_after_hours'] = self::CLAIM_COOLDOWN_HOURS;
+            $reward['next_available_at'] = $this->nextOpening($claim)->toIso8601String();
+            return $reward;
+        }, 3);
     }
 
     /** @return array<int,array<string,mixed>> */
@@ -143,8 +199,7 @@ class DailyPackService
         if ($type === 'xp_booster') $payload['multiplier'] = (float)($reward['value'] ?? 1.5);
         if ($type === 'table') $payload['asset_key'] = $reward['value'] ?? $key;
 
-        return StoreItem::create([
-            'key'=>$key,
+        return StoreItem::firstOrCreate(['key' => $key], [
             'name'=>['ar'=>$reward['label_ar'] ?? 'هدية الحزمة اليومية','en'=>'Daily Pack Reward'],
             'category'=>$category,
             'price'=>0,

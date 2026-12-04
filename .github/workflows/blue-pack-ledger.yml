@@ -1,0 +1,46 @@
+name: Verify daily packs on web and mobile API
+on:
+  push:
+    branches: [release/blue-rewards-700-r1]
+permissions:
+  contents: read
+jobs:
+  rewards:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, intl, pdo_sqlite, sqlite3, bcmath
+          tools: composer:v2
+          coverage: none
+      - name: Prepare isolated Laravel installation
+        working-directory: backend-laravel
+        run: |
+          mkdir -p storage/framework/{views,cache/data,sessions} bootstrap/cache
+          cp .env.example .env
+          touch database/database.sqlite
+          composer install --prefer-dist --no-interaction --no-progress
+          php artisan key:generate
+          php artisan migrate --force
+      - name: Test reward boundaries and the server suite
+        working-directory: backend-laravel
+        run: |
+          php artisan test --filter BluePackLedgerTest
+          php artisan test
+      - name: Verify registration, claim, persistent receipt and responsive history
+        run: |
+          python3 -m venv "$RUNNER_TEMP/pack-browser"
+          "$RUNNER_TEMP/pack-browser/bin/pip" -q install playwright==1.56.0
+          cd backend-laravel
+          php artisan serve --host=127.0.0.1 --port=8007 > "$RUNNER_TEMP/pack-server.log" 2>&1 &
+          trap 'kill $! || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8007/register >/dev/null && break; sleep 1; done
+          CHROME_BIN="$(command -v google-chrome)" PACK_REVIEW_DIR="$RUNNER_TEMP/pack-frames" "$RUNNER_TEMP/pack-browser/bin/python" ../tools/blue_pack_browser.py
+      - uses: actions/upload-artifact@v6
+        with:
+          name: blue-pack-browser-screens
+          path: ${{ runner.temp }}/pack-frames/*.png
+          if-no-files-found: error
