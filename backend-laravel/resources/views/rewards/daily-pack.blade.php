@@ -54,6 +54,18 @@ body:has(#daily-pack) .topbar,body:has(#daily-pack) .userbar{position:relative!i
 </style>
 <script>
 (() => {
+ // On this page, start with room for the receipt. Keep the player's chat
+ // preference for other pages, and leave the regular reopen control available.
+ window.addEventListener('DOMContentLoaded', () => {
+   const dock = document.getElementById('chatDock');
+   const reopen = document.getElementById('chatReopen');
+   if (!dock || !reopen) return;
+   dock.classList.add('hidden','chat-closed');
+   dock.classList.remove('chat-expanded','chat-maximized','chat-minimized');
+   dock.style.display = 'none';
+   reopen.classList.remove('hidden');
+   reopen.style.display = 'grid';
+ }, {once:true});
  const section = document.getElementById('daily-pack');
  const locale = @js($ar ? 'ar' : 'en');
  const formatter = new Intl.DateTimeFormat(locale, {year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
