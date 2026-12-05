@@ -60,11 +60,18 @@ body:has(#daily-pack) .topbar,body:has(#daily-pack) .userbar{position:relative!i
    const dock = document.getElementById('chatDock');
    const reopen = document.getElementById('chatReopen');
    if (!dock || !reopen) return;
-   dock.classList.add('hidden','chat-closed');
+   dock.classList.add('hidden');
    dock.classList.remove('chat-expanded','chat-maximized','chat-minimized');
-   dock.style.display = 'none';
+   dock.style.removeProperty('display');
    reopen.classList.remove('hidden');
-   reopen.style.display = 'grid';
+   reopen.style.removeProperty('display');
+   reopen.addEventListener('click', () => {
+     dock.classList.remove('hidden','closed','chat-closed','minimized','chat-minimized');
+     dock.classList.add('chat-expanded');
+     dock.style.removeProperty('display');
+     reopen.classList.add('hidden');
+     reopen.style.removeProperty('display');
+   });
  }, {once:true});
  const section = document.getElementById('daily-pack');
  const locale = @js($ar ? 'ar' : 'en');

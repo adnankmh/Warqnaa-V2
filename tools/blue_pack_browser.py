@@ -37,6 +37,6 @@ with sync_playwright() as browser_api:
     assert section.locator('li').first.evaluate("el => { const r=el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)); }")
     section.screenshot(path=str(out/'mobile-web-pack-history.png'))
     page.locator('#chatReopen').click()
-    assert page.locator('#chatDock').is_visible()
+    page.locator('#chatDock').wait_for(state='visible', timeout=5000)
     print('PASS: store -> web pack -> receipt -> history after reload -> mobile width')
     browser.close()
