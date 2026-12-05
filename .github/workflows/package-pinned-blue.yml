@@ -62,8 +62,7 @@ jobs:
           tap(r'^\s*(?:العب الآن|Play now)\s*$')
           locate('خيارات الطاولة|Table options')
           screen('hand-table',dest)
-          try: capture_hand_groups(dest)
-          except RuntimeError: pass
+          capture_hand_groups(dest)
 
           # Start Hand directly through the home page, independent of the shop scenario.
           app='com.warqna.warqna_mobile'
@@ -75,13 +74,10 @@ jobs:
           at(.875,.925)
           time.sleep(2)
           snapshot('after-store-tap',dest)
-          try:
-              capture('store','مقتنيات وعروض خاصة|حزمة اليوم|Premium items and special offers|Daily pack',dest)
-              x,y=locate('حزمة اليوم|Daily pack',timeout=5)
-              adb('shell','input','tap',str(x),str(y))
-              capture('daily-pack','افتح الحزمة الآن|Open (?:the )?pack now',dest)
-          except RuntimeError:
-              (dest/'store-inspection.xml').write_bytes(adb('exec-out','cat','/sdcard/warqnaa-review.xml'))
+          at(.73,.27)
+          time.sleep(1.5)
+          screen('daily-pack',dest)
+          assert adb('shell','pidof',app).strip(), 'Warqnaa process exited'
           PY
       - name: Install APK and capture native screens
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
