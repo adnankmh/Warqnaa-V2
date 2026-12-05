@@ -39,6 +39,10 @@
  @endif
 </section>
 <style>
+body:has(#daily-pack) .topbar,body:has(#daily-pack) .userbar{position:relative!important;inset:auto!important}
+.blue-pack__top form{flex:1 0 100%;margin:0}
+.blue-pack__top .blue-pack__action{display:block;width:100%;scroll-margin-block:8rem}
+
 .blue-pack{margin:1rem 0;padding:clamp(16px,3vw,32px);border:1px solid #539bc3;border-radius:20px;background:linear-gradient(130deg,#102a48,#123d62);color:#f1f8ff;scroll-margin-top:5rem}
 .blue-pack h2,.blue-pack h3{color:#fff;margin:0 0 .5rem}.blue-pack h3{margin-top:1.4rem;font-size:1.1rem}
 .blue-pack p{color:#dbeaf8;line-height:1.6;margin:.4rem 0}.blue-pack__top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem}

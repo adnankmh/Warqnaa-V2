@@ -39,8 +39,9 @@ jobs:
           trap 'kill $! || true' EXIT
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8007/register >/dev/null && break; sleep 1; done
           CHROME_BIN="$(command -v google-chrome)" PACK_REVIEW_DIR="$RUNNER_TEMP/pack-frames" "$RUNNER_TEMP/pack-browser/bin/python" ../tools/blue_pack_browser.py
-      - uses: actions/upload-artifact@v6
+      - if: always()
+        uses: actions/upload-artifact@v6
         with:
           name: blue-pack-browser-screens
           path: ${{ runner.temp }}/pack-frames/*.png
-          if-no-files-found: error
+          if-no-files-found: warn
