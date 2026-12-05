@@ -57,20 +57,8 @@ jobs:
               w,h=map(int,re.findall(r'(\d+)x(\d+)',size)[-1])
               adb('shell','input','tap',str(int(x*w)),str(int(y*h)))
           tap('اللعب دون حساب|play as guest')
-          capture('home','بطولات ورقنا الكبرى|Grand',dest)
-          tap(r'^\s*(?:هاند(?:\s+هاند)?|Hand(?:\s+Hand)?)\s*$')
-          tap(r'^\s*(?:العب الآن|Play now)\s*$')
-          locate('خيارات الطاولة|Table options')
-          screen('hand-table',dest)
-          capture_hand_groups(dest)
-
-          # Start Hand directly through the home page, independent of the shop scenario.
-          app='com.warqna.warqna_mobile'
-          adb('shell','pm','clear',app)
-          adb('shell','pm','grant',app,'android.permission.POST_NOTIFICATIONS')
-          adb('shell','am','start','-W','-n',app+'/.MainActivity')
-          tap('اللعب دون حساب|play as guest')
           locate('بطولات ورقنا الكبرى|Grand')
+          app='com.warqna.warqna_mobile'
           at(.875,.925)
           time.sleep(2)
           snapshot('after-store-tap',dest)
@@ -87,7 +75,7 @@ jobs:
           arch: x86_64
           profile: pixel_7
           cores: 2
-          ram-size: 2048M
+          ram-size: 2304M
           disable-animations: true
           script: |
             adb shell wm size 576x1024
