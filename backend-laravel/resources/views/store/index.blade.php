@@ -29,7 +29,6 @@ $emojiTiers=['all'=>$t['all'],'free'=>$t['free'],'laugh'=>$t['laugh'],'happy'=>$
 $firstActive='pasha';
 foreach($labels as $k=>$v){ if($k!=='inventory' && (($items[$k] ?? collect())->count())){ $firstActive=$k; break; } }
 @endphp
-<a class="btn" href="{{ route('rewards') }}#daily-pack">🎁 {{ $isAr ? 'الحزمة اليومية وسجل جوائزي' : 'Daily pack and reward history' }}</a>
 
 
 <section class="store-separated-v127" id="storeV127" data-warqna-store-contract="v158">
@@ -41,6 +40,12 @@ foreach($labels as $k=>$v){ if($k!=='inventory' && (($items[$k] ?? collect())->c
   </div>
   <div class="store-wallet-v127"><b>🪙 {{ token_display(auth()->user()) }}</b><span>{{ $isAr ? 'رصيدك' : 'Balance' }}</span></div>
  </header>
+ <nav aria-label="{{ $isAr ? 'مكافآت المتجر' : 'Store rewards' }}" style="margin:1rem 0">
+  <a href="{{ route('rewards') }}#daily-pack" style="display:flex;align-items:center;gap:.6rem;min-height:48px;padding:.65rem 1rem;border-radius:12px;border:1px solid #539bc3;background:#143d60;color:#fff;font-weight:700;text-decoration:none">
+   <span aria-hidden="true">🎁</span>{{ $isAr ? 'الحزمة اليومية وسجل جوائزي' : 'Daily pack and reward history' }}
+  </a>
+ </nav>
+
 
  @if(!empty($commerceOffers) || !empty($commerceCatalog['packages']))
  <section class="pro-card r101-web-commerce" style="margin:14px 0">
