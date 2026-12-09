@@ -1,0 +1,66 @@
+name: Verify direct-install APK and guest store on Android 11
+on:
+  push:
+    branches: [delivery/blue-700-r1-downloads]
+    paths: ['.github/workflows/blue-r1-device.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 18645caf290ed9c38ea0aa7480f33bfd4b52df64
+          persist-credentials: false
+      - uses: actions/download-artifact@v6
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47142815261
+          name: Warqnaa-Blue-18645caf-APK
+          path: apk
+      - name: Verify checksum and enable emulator acceleration
+        run: |
+          echo 'a80c910cf968850bac2cece7e52ec1eef1101a3ce39b104dc39c4936cd7c412e  apk/warqna-v700-safe.apk' | sha256sum -c -
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          mkdir -p frames
+          cat > "$RUNNER_TEMP/shop.py" <<'PY'
+          from pathlib import Path
+          import sys
+          sys.path.insert(0,'tools')
+          from android_guest_screens import adb, capture, locate, tap
+          images = Path('frames')
+          tap('اللعب دون حساب|play as guest|without an account')
+          capture('home','بطولات ورقنا الكبرى|Warqnaa Grand',images)
+          tap(r'^\s*(?:المتجر|Store)(?:[.\s]|$)')
+          capture('store','حزمة اليوم|Daily pack',images)
+          x,y=locate(r'^\s*(?:حزمة اليوم|Daily pack)\s*$')
+          adb('shell','input','tap',str(x),str(y))
+          capture('daily-pack','افتح الحزمة الآن|Open (?:the )?pack now',images)
+          assert adb('shell','pidof','com.warqna.warqna_mobile').strip()
+          print('PASS: guest home, store, daily pack')
+          PY
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_4
+          ram-size: 3072M
+          disable-animations: true
+          script: |
+            adb shell wm size 576x1024
+            adb shell wm density 210
+            adb install apk/warqna-v700-safe.apk
+            adb shell am start -W -n com.warqna.warqna_mobile/.MainActivity
+            python3 "$RUNNER_TEMP/shop.py"
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: Blue-R1-Android11-guest-store
+          path: frames/*.png
+          if-no-files-found: warn
