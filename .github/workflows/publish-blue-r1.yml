@@ -1,0 +1,107 @@
+name: Package verified Warqnaa Blue R1 downloads
+on:
+  push:
+    branches: [delivery/blue-700-r1-downloads]
+    paths: ['.github/workflows/publish-blue-r1.yml', 'tools/prepare_blue_r1.py']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: warqnaa-blue-700-r1-delivery
+  cancel-in-progress: false
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      REPO: adnankmh/Warqnaa-V2
+      SOURCE: 2452bb35ac349e47b4722a1d560849f49581bdfc
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: packaging
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.SOURCE }}
+          path: product
+          persist-credentials: false
+      - name: Require the verified web and server revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          result=$(gh api repos/$REPO/actions/runs/47514500553 --jq '.head_sha + " " + .conclusion')
+          test "$result" = "$SOURCE success"
+          python3 product/tools/package_release.py --output-dir "$RUNNER_TEMP/blue/source"
+      - name: Collect exact binaries and runtime evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          inputs="$RUNNER_TEMP/blue/inputs"
+          gh run download 47142815261 -R "$REPO" -n Warqnaa-Blue-18645caf-APK -D "$inputs/apk"
+          gh run download 47082441330 -R "$REPO" -n warqnaa-flutter-web-v700 -D "$inputs/web"
+          gh run download 47513654809 -R "$REPO" -n blue-18645caf-native-verification -D "$inputs/android"
+          gh run download 47514500553 -R "$REPO" -n blue-pack-browser-screens -D "$inputs/rewards"
+          gh run download 47082441457 -R "$REPO" -n warqnaa-r7-runtime-review -D "$inputs/runtime"
+          BLUE_STAGE="$RUNNER_TEMP/blue" python3 packaging/tools/prepare_blue_r1.py
+          cd "$RUNNER_TEMP/blue/downloads"
+          sha256sum --check SHA256SUMS.txt
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$signer" verify --verbose --print-certs Warqnaa-Blue-1.9.0-700.apk
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Warqnaa-Blue-700-R1-Downloads
+          path: ${{ runner.temp }}/blue/downloads/
+          if-no-files-found: error
+          compression-level: 0
+  publish:
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: adnankmh/Warqnaa-V2
+      TAG: warqnaa-blue-1.9.0-700-rewards-r1
+      SOURCE: 2452bb35ac349e47b4722a1d560849f49581bdfc
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          name: Warqnaa-Blue-700-R1-Downloads
+          path: downloads
+      - name: Publish verified test-release assets
+        working-directory: downloads
+        run: |
+          set -eu
+          sha256sum --check SHA256SUMS.txt
+          cat > "$RUNNER_TEMP/notes.txt" <<'NOTES'
+          **ورقنا بلو — البناء 700 وتحديث المكافآت R1**
+
+          نزّل ملف APK للتثبيت المباشر وتجربة الطاولات بوضع الضيف. تتضمن الحزمة الكاملة التطبيق وموقع الويب ومصدر Laravel وFlutter ومُثبّت ويندوز ومعرضًا من تشغيل اللعبة.
+
+          اختُبر تثبيت هذا الملف وتشغيله على Android 15. اجتاز خادم المكافآت 347 اختبارًا، واختُبر مسار استلام الجائزة في المتصفح. توقيع التطبيق تجريبي. تشغيل الحسابات على الإنترنت يحتاج نشر الخادم وربطه بالتطبيق، والدفع في الوضع التجريبي.
+          NOTES
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --target "$SOURCE" --draft --prerelease --latest=false --title "Warqnaa Blue 1.9.0 (700) · Rewards R1" --notes-file "$RUNNER_TEMP/notes.txt"
+          fi
+          if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true ]; then
+            gh release upload "$TAG" ./*.apk ./*.zip SHA256SUMS.txt --clobber
+          fi
+          gh release view "$TAG" --json assets > "$RUNNER_TEMP/assets.json"
+          python3 - "$RUNNER_TEMP/assets.json" <<'PY'
+          import hashlib, json, sys
+          from pathlib import Path
+          assets = {row['name']:row for row in json.load(open(sys.argv[1]))['assets']}
+          for path in Path('.').iterdir():
+              asset = assets[path.name]
+              assert asset['size'] == path.stat().st_size
+              assert asset['digest'] == 'sha256:' + hashlib.sha256(path.read_bytes()).hexdigest()
+          PY
+          if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true ]; then
+            gh release edit "$TAG" --draft=false --prerelease --latest=false
+          fi
+          gh release view "$TAG" --json url,isDraft,tagName --jq '.url + " draft=" + (.isDraft|tostring) + " tag=" + .tagName'
