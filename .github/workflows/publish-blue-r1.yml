@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 15
     env:
       REPO: adnankmh/Warqnaa-V2
-      SOURCE: 2452bb35ac349e47b4722a1d560849f49581bdfc
+      SOURCE: 45b43d2e1b8b32fdbf7bf412ba44dc00f3e36b44
     steps:
       - uses: actions/checkout@v6
         with:
@@ -31,7 +31,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          result=$(gh api repos/$REPO/actions/runs/47514500553 --jq '.head_sha + " " + .conclusion')
+          for i in $(seq 1 65); do
+            state=$(gh api repos/$REPO/actions/runs/48648677084 --jq '.status')
+            if [ "$state" = completed ]; then break; fi
+            sleep 5
+          done
+          test "$(gh api repos/$REPO/actions/runs/48301539777 --jq '.conclusion')" = success
+          result=$(gh api repos/$REPO/actions/runs/48648677084 --jq '.head_sha + " " + .conclusion')
           test "$result" = "$SOURCE success"
           python3 product/tools/package_release.py --output-dir "$RUNNER_TEMP/blue/source"
       - name: Collect exact binaries and runtime evidence
@@ -43,8 +49,9 @@ jobs:
           gh run download 47142815261 -R "$REPO" -n Warqnaa-Blue-18645caf-APK -D "$inputs/apk"
           gh run download 47082441330 -R "$REPO" -n warqnaa-flutter-web-v700 -D "$inputs/web"
           gh run download 47513654809 -R "$REPO" -n blue-18645caf-native-verification -D "$inputs/android"
-          gh run download 47514500553 -R "$REPO" -n blue-pack-browser-screens -D "$inputs/rewards"
+          gh run download 48648677084 -R "$REPO" -n blue-pack-browser-screens -D "$inputs/rewards"
           gh run download 47082441457 -R "$REPO" -n warqnaa-r7-runtime-review -D "$inputs/runtime"
+          gh run download 48301539777 -R "$REPO" -n Blue-R1-Android11-guest-store -D "$inputs/shop"
           BLUE_STAGE="$RUNNER_TEMP/blue" python3 packaging/tools/prepare_blue_r1.py
           cd "$RUNNER_TEMP/blue/downloads"
           sha256sum --check SHA256SUMS.txt
@@ -66,8 +73,8 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: adnankmh/Warqnaa-V2
-      TAG: warqnaa-blue-1.9.0-700-rewards-r1
-      SOURCE: 2452bb35ac349e47b4722a1d560849f49581bdfc
+      TAG: warqnaa-blue-1.9.0-700-rewards-r1-ci1
+      SOURCE: 45b43d2e1b8b32fdbf7bf412ba44dc00f3e36b44
     steps:
       - uses: actions/download-artifact@v6
         with:
@@ -83,10 +90,10 @@ jobs:
 
           نزّل ملف APK للتثبيت المباشر وتجربة الطاولات بوضع الضيف. تتضمن الحزمة الكاملة التطبيق وموقع الويب ومصدر Laravel وFlutter ومُثبّت ويندوز ومعرضًا من تشغيل اللعبة.
 
-          اختُبر تثبيت هذا الملف وتشغيله على Android 15. اجتاز خادم المكافآت 347 اختبارًا، واختُبر مسار استلام الجائزة في المتصفح. توقيع التطبيق تجريبي. تشغيل الحسابات على الإنترنت يحتاج نشر الخادم وربطه بالتطبيق، والدفع في الوضع التجريبي.
+          اختُبر تثبيت هذا الملف وتشغيله على Android 15، وفُتح المتجر والحزمة اليومية على Android 11. اجتاز خادم المكافآت 347 اختبارًا، واختُبر مسار استلام الجائزة في المتصفح. توقيع التطبيق تجريبي. تشغيل الحسابات على الإنترنت يحتاج نشر الخادم وربطه بالتطبيق، والدفع في الوضع التجريبي.
           NOTES
           if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --target "$SOURCE" --draft --prerelease --latest=false --title "Warqnaa Blue 1.9.0 (700) · Rewards R1" --notes-file "$RUNNER_TEMP/notes.txt"
+            gh release create "$TAG" --target "$SOURCE" --draft --prerelease --latest=false --title "Warqnaa Blue 1.9.0 (700) · Rewards R1 CI1" --notes-file "$RUNNER_TEMP/notes.txt"
           fi
           if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true ]; then
             gh release upload "$TAG" ./*.apk ./*.zip SHA256SUMS.txt --clobber

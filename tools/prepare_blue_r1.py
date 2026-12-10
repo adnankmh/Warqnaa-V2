@@ -11,7 +11,7 @@ root = Path(os.environ["BLUE_STAGE"])
 incoming = root / "inputs"
 downloads = root / "downloads"
 downloads.mkdir()
-name = "Warqnaa-Blue-1.9.0-700-Rewards-R1"
+name = "Warqnaa-Blue-1.9.0-700-Rewards-R1-CI1"
 bundle = root / name
 android = bundle / "Android"
 android.mkdir(parents=True)
@@ -19,7 +19,7 @@ apk = downloads / "Warqnaa-Blue-1.9.0-700.apk"
 copy2(incoming / "apk/warqna-v700-safe.apk", apk)
 expected = "a80c910cf968850bac2cece7e52ec1eef1101a3ce39b104dc39c4936cd7c412e"
 client = "18645caf290ed9c38ea0aa7480f33bfd4b52df64"
-server = "2452bb35ac349e47b4722a1d560849f49581bdfc"
+server = "45b43d2e1b8b32fdbf7bf412ba44dc00f3e36b44"
 
 def digest(path):
     with path.open("rb") as stream:
@@ -58,6 +58,8 @@ def capture(path, section, title):
 
 for file, title in [("home","الرئيسية"),("hand-table","طاولة الهاند ومجموعات الأوراق")]:
     capture(incoming / f"android/guest/{file}.png","Android",title+" — تطبيق أندرويد")
+for file, title in [("store","متجر التطبيق"),("daily-pack","الحزمة اليومية داخل التطبيق")]:
+    capture(incoming / f"shop/{file}.png","Android",title)
 for file,title in [("web-pack-ready","الحزمة قبل الاستلام"),("web-pack-received","إيصال الجائزة"),("mobile-web-pack-history","سجل الجوائز على شاشة الهاتف")]:
     capture(incoming / f"rewards/{file}.png","Rewards",title)
 for game,title in [("hand","الهاند"),("banakil","البناكل"),("trix","تركس"),("baloot","البلوت"),("tarneeb","الطرنيب"),("basra","البصرة")]:
@@ -78,7 +80,7 @@ Screenshots — افتح index.html لمشاهدة الصور من تشغيل ا
 المكافآت — افتح المتجر ثم الحزمة اليومية وسجل جوائزي في موقع Laravel. الحزمة مجانية لكل يوم خادم بفاصل 12 ساعة على الأقل. يُعرض آخر ثماني جوائز مع وقت الاستلام وتاريخ الانتهاء عند وجوده.
 لتشغيل الحسابات والمكافآت المتصلة يلزم نشر الخادم المرفق وضبط عنوان API في فحص الاتصال على الهاتف. بوابة الدفع في الوضع التجريبي.
 """)
-report = {"client_commit":client,"server_commit":server,"apk_sha256":expected,"android_startup":startup,"android_evidence_run":47513654809,"android_extended_test":"Hand and lobby captured. The emulator disconnected before the store capture.","browser_and_server_run":47514500553,"server_tests":347,"assertions":4721,"screenshots":len(figures),"distribution":"direct-install test APK; no production payment or hosting configured"}
+report = {"client_commit":client,"server_commit":server,"apk_sha256":expected,"android_startup":startup,"android_evidence_run":47513654809,"android_extended_test":"Android 15 startup and Hand verified; Android 11 guest store and daily pack verified.","android_guest_store_run":48301539777,"browser_and_server_run":48648677084,"server_tests":347,"assertions":4721,"screenshots":len(figures),"distribution":"direct-install test APK; no production payment or hosting configured"}
 (bundle/"release.json").write_text(json.dumps(report,indent=2))
 make_archive(str(downloads / (name+"-Complete")),"zip",root_dir=root,base_dir=name)
 make_archive(str(downloads / (name+"-Screenshots")),"zip",root_dir=bundle,base_dir="Screenshots")
