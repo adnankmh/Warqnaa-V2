@@ -240,8 +240,24 @@ jobs:
           ram-size: 2048M
           disable-animations: true
           working-directory: flutter_app
+          script: bash ../tools/android_emulator_smoke.sh "build/app/outputs/flutter-apk/warqna-v${{ steps.release.outputs.build }}-safe.apk" "build/emulator-evidence"
+
+      - name: Exercise guest games and store on a compact Android device
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_4
+          cores: 2
+          ram-size: 3072M
+          disable-animations: true
+          working-directory: flutter_app
           script: |
-            bash ../tools/android_emulator_smoke.sh "build/app/outputs/flutter-apk/warqna-v${{ steps.release.outputs.build }}-safe.apk" "build/emulator-evidence"
+            adb shell wm size 576x1024
+            adb shell wm density 210
+            adb install --no-streaming "build/app/outputs/flutter-apk/warqna-v${{ steps.release.outputs.build }}-safe.apk"
+            adb shell am start -W -n com.warqna.warqna_mobile/.MainActivity
             python3 ../tools/android_guest_screens.py "build/emulator-evidence/guest"
 
       - name: Upload Android emulator evidence
