@@ -46,12 +46,17 @@ jobs:
         run: |
           set -eu
           inputs="$RUNNER_TEMP/blue/inputs"
-          gh run download 47142815261 -R "$REPO" -n Warqnaa-Blue-18645caf-APK -D "$inputs/apk"
-          gh run download 47082441330 -R "$REPO" -n warqnaa-flutter-web-v700 -D "$inputs/web"
-          gh run download 47513654809 -R "$REPO" -n blue-18645caf-native-verification -D "$inputs/android"
-          gh run download 48648677084 -R "$REPO" -n blue-pack-browser-screens -D "$inputs/rewards"
-          gh run download 47082441457 -R "$REPO" -n warqnaa-r7-runtime-review -D "$inputs/runtime"
-          gh run download 48301539777 -R "$REPO" -n Blue-R1-Android11-guest-store -D "$inputs/shop"
+          mkdir -p "$inputs/shop"
+          baseline=warqnaa-blue-1.9.0-700-rewards-r1
+          file=Warqnaa-Blue-1.9.0-700-Rewards-R1-Complete.zip
+          gh release download "$baseline" -R "$REPO" -p "$file" -p SHA256SUMS.txt -D "$inputs"
+          (cd "$inputs" && awk -v name="$file" '$2 == name {print; found=1} END {if(!found) exit 1}' SHA256SUMS.txt > check && sha256sum -c check)
+          if gh release view warqnaa-blue-1.9.0-700-rewards-r1-ci1 -R "$REPO" --json assets --jq '.assets[].name' | grep -Fxq 'Warqnaa-Blue-1.9.0-700-Rewards-R1-CI1-Screenshots.zip'; then
+            gh release download warqnaa-blue-1.9.0-700-rewards-r1-ci1 -R "$REPO" -p '*-Screenshots.zip' -O "$inputs/screens.zip"
+            unzip -j "$inputs/screens.zip" 'Screenshots/Android/store.png' 'Screenshots/Android/daily-pack.png' -d "$inputs/shop"
+          else
+            gh run download 48301539777 -R "$REPO" -n Blue-R1-Android11-guest-store -D "$inputs/shop"
+          fi
           BLUE_STAGE="$RUNNER_TEMP/blue" python3 packaging/tools/prepare_blue_r1.py
           cd "$RUNNER_TEMP/blue/downloads"
           sha256sum --check SHA256SUMS.txt

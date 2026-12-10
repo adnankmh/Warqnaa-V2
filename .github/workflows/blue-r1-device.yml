@@ -15,12 +15,13 @@ jobs:
         with:
           ref: 18645caf290ed9c38ea0aa7480f33bfd4b52df64
           persist-credentials: false
-      - uses: actions/download-artifact@v6
-        with:
-          github-token: ${{ github.token }}
-          run-id: 47142815261
-          name: Warqnaa-Blue-18645caf-APK
-          path: apk
+      - name: Download and verify the permanent release APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p apk
+          gh release download warqnaa-blue-1.9.0-700-rewards-r1 --repo adnankmh/Warqnaa-V2 --pattern 'Warqnaa-Blue-1.9.0-700.apk' --output apk/warqna-v700-safe.apk
+          echo 'a80c910cf968850bac2cece7e52ec1eef1101a3ce39b104dc39c4936cd7c412e  apk/warqna-v700-safe.apk' | sha256sum --check -
       - name: Verify checksum and enable emulator acceleration
         run: |
           echo 'a80c910cf968850bac2cece7e52ec1eef1101a3ce39b104dc39c4936cd7c412e  apk/warqna-v700-safe.apk' | sha256sum -c -
