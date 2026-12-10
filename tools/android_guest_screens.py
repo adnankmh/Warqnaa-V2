@@ -109,7 +109,8 @@ if __name__ == '__main__':
     # Start the independent Hand scenario with a fresh guest on this test AVD.
     package = 'com.warqna.warqna_mobile'
     adb('shell', 'pm', 'clear', package)
-    adb('shell', 'pm', 'grant', package, 'android.permission.POST_NOTIFICATIONS')
+    if int(adb('shell', 'getprop', 'ro.build.version.sdk').strip()) >= 33:
+        adb('shell', 'pm', 'grant', package, 'android.permission.POST_NOTIFICATIONS')
     adb('shell', 'am', 'start', '-W', '-n', package + '/.MainActivity')
     tap('اللعب دون حساب|(?:try|play) without an account|try offline|play as guest')
     locate('بطولات ورقنا الكبرى|شارك الآن|Warqnaa Grand|Join now')
