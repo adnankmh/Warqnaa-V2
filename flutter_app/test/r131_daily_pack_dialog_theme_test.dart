@@ -3,6 +3,23 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:warqna_mobile/main.dart';
 import 'package:warqna_mobile/services/app_sounds.dart';
+import 'package:warqna_mobile/services/api_client.dart';
+
+class _ReceiptApi extends WarqnaApiClient {
+  int claims = 0;
+
+  @override
+  Future<Map<String, dynamic>> openDailyPackV173() async {
+    claims++;
+    return {
+      'reward': {
+        'type': 'name_color', 'value': '#10b981', 'label_en': 'Emerald name',
+        'label_ar': 'اسم زمردي', 'opened_at': '2026-12-11T10:00:00Z',
+        'expires_at': '2026-12-13T10:00:00Z', 'store_item_key': 'emerald',
+      },
+    };
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -126,5 +143,27 @@ void main() {
     }, {});
     expect(controller.lastDailyPackRevealV176?['label_en'], 'Tokens');
     expect(controller.lastDailyPackRevealV176?['opened_at'], '2026-10-15T10:00:00Z');
+  });
+  testWidgets('Claim displays the receipt in the selected language', (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    AppSounds.enabled = false;
+    final api = _ReceiptApi();
+    final controller = AppController(api: api)
+      ..localeCode = 'en'
+      ..authToken = 'local-widget-fixture'
+      ..serverConnected = true;
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: DailyPackOpeningDialogV176(controller: controller))));
+    final claim = find.widgetWithText(FilledButton, 'Open pack now');
+    await tester.ensureVisible(claim);
+    await tester.tap(claim);
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(api.claims, 1);
+    expect(find.text('Emerald name'), findsOneWidget);
+    expect(find.textContaining('Received: '), findsOneWidget);
+    expect(find.textContaining('Expires: '), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }
