@@ -28,7 +28,7 @@ class MobilePlatformController extends Controller
             'ok' => true,
             'service' => 'warqna-api',
             'version' => config('warqna.version', '1.9.0'),
-            'build' => (int) config('warqna.build', 700),
+            'build' => (int) config('warqna.build', 701),
             'time' => now()->toIso8601String(),
         ]);
     }

@@ -1,0 +1,15 @@
+{
+  "version": "1.9.0",
+  "build": 701,
+  "full": "1.9.0+701",
+  "release": "v701",
+  "display_release": "R7",
+  "name": "Warqnaa — Runtime Verification & Delivery",
+  "baseline": "1.9.0+700",
+  "baseline_commit": "ca99b8ef61bf767266f00542b0ba2c6e8254d89d",
+  "scope": [
+    "native daily pack receipt and offline state",
+    "bilingual small-screen dialog",
+    "Android and web distribution"
+  ]
+}

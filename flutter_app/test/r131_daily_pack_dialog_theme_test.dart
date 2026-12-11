@@ -105,4 +105,26 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pumpWidget(const SizedBox.shrink());
   });
+  testWidgets('Guest pack explains sign-in and fits a short English viewport', (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(620, 320);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = AppController()..localeCode = 'en';
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: DailyPackOpeningDialogV176(controller: controller))));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign in and connect to the server to claim your pack.'), findsOneWidget);
+    final claim = find.widgetWithText(FilledButton, 'Open pack now');
+    await tester.ensureVisible(claim);
+    expect(tester.widget<FilledButton>(claim).onPressed, isNull);
+    expect(tester.takeException(), isNull);
+    controller.applyDailyPackRewardV176({
+      'type': 'tokens', 'label_ar': 'توكنز', 'label_en': 'Tokens',
+      'opened_at': '2026-10-15T10:00:00Z',
+    }, {});
+    expect(controller.lastDailyPackRevealV176?['label_en'], 'Tokens');
+    expect(controller.lastDailyPackRevealV176?['opened_at'], '2026-10-15T10:00:00Z');
+  });
 }

@@ -84,6 +84,7 @@ extension WarqnaV176Controller on AppController {
       'type': type,
       'value': value,
       'product_id': productId,
+      'label_en': reward['label_en'],
       'label_ar': reward['label_ar']?.toString() ?? dailyPackReward ?? 'هدية يومية',
       'icon': reward['icon']?.toString() ?? '🎁',
       'rarity': reward['rarity']?.toString() ?? 'common',
@@ -454,16 +455,25 @@ class _DailyPackOpeningDialogV176State extends State<DailyPackOpeningDialogV176>
     }
   }
 
+  bool get ar => widget.controller.localeCode == 'ar';
+
+  String? receiptTime(dynamic value) {
+    final instant = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
+    if (instant == null) return null;
+    final locale = MaterialLocalizations.of(context);
+    return '${locale.formatMediumDate(instant)} · ${locale.formatTimeOfDay(TimeOfDay.fromDateTime(instant), alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context))}';
+  }
+
   String rarityLabel(String rarity) {
     switch (rarity) {
       case 'legendary':
-        return 'أسطورية';
+        return ar ? 'أسطورية' : 'Legendary';
       case 'epic':
-        return 'ملحمية';
+        return ar ? 'ملحمية' : 'Epic';
       case 'rare':
-        return 'نادرة';
+        return ar ? 'نادرة' : 'Rare';
       default:
-        return 'مميزة';
+        return ar ? 'مميزة' : 'Common';
     }
   }
 
@@ -520,7 +530,12 @@ class _DailyPackOpeningDialogV176State extends State<DailyPackOpeningDialogV176>
           child: AnimatedSwitcher(
             duration: const Duration(milliseconds: 650),
             switchInCurve: Curves.elasticOut,
-            child: revealed ? _buildReward(currentReward, accent, rarity) : _buildChest(),
+            child: SingleChildScrollView(
+              key: ValueKey(revealed),
+              child: revealed
+                  ? _buildReward(currentReward, accent, rarity)
+                  : ListenableBuilder(listenable: widget.controller, builder: (_, _) => _buildChest()),
+            ),
           ),
         ),
       ),
@@ -530,12 +545,13 @@ class _DailyPackOpeningDialogV176State extends State<DailyPackOpeningDialogV176>
   Widget _buildChest() {
     final scheme = Theme.of(context).colorScheme;
     final available = widget.controller.dailyPackAvailableV173;
+    final connected = widget.controller.serverConnected && widget.controller.authToken != null;
     return Column(key: const ValueKey('chest'), mainAxisSize: MainAxisSize.min, children: [
       Row(children: [
-        const Expanded(child: Text('الحزمة الملكية اليومية', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900))),
+        Expanded(child: Text(ar ? 'الحزمة الملكية اليومية' : 'Royal daily pack', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900))),
         IconButton(onPressed: opening ? null : () => Navigator.pop(context), icon: const Icon(Icons.close_rounded)),
       ]),
-      Text(key: const ValueKey('r131-pack-dialog-helper'), 'افتحها مرة واحدة يومياً واكتشف جائزة تُضاف مباشرة إلى المتجر أو رصيدك.', textAlign: TextAlign.center, style: TextStyle(color: scheme.onSurfaceVariant, height: 1.5)),
+      Text(key: const ValueKey('r131-pack-dialog-helper'), connected ? (ar ? 'افتح الحزمة لتُضاف الجائزة إلى حسابك.' : 'Open the pack to receive a reward on your account.') : (ar ? 'سجّل الدخول واتصل بالخادم لاستلام حزمة حسابك.' : 'Sign in and connect to the server to claim your pack.'), textAlign: TextAlign.center, style: TextStyle(color: scheme.onSurfaceVariant, height: 1.5)),
       const SizedBox(height: 20),
       SizedBox(
         height: 210,
@@ -571,7 +587,7 @@ class _DailyPackOpeningDialogV176State extends State<DailyPackOpeningDialogV176>
         ]),
       ),
       if (opening) ...[
-        const Text('جاري اختيار جائزتك بأمان من الخادم...', style: TextStyle(color: Colors.amberAccent, fontWeight: FontWeight.w900)),
+        Text(ar ? 'جارٍ استلام جائزتك…' : 'Claiming your reward…', style: const TextStyle(color: Colors.amberAccent, fontWeight: FontWeight.w900)),
         const SizedBox(height: 12),
         const LinearProgressIndicator(minHeight: 8),
       ] else ...[
@@ -580,28 +596,29 @@ class _DailyPackOpeningDialogV176State extends State<DailyPackOpeningDialogV176>
           const SizedBox(height: 12),
         ],
         FilledButton.icon(
-          onPressed: available ? openPack : null,
+          onPressed: available && connected ? openPack : null,
           icon: const Icon(Icons.auto_awesome_rounded),
-          label: Text(available ? 'افتح الحزمة الآن' : 'تم فتح حزمة اليوم'),
+          label: Text(available ? (ar ? 'افتح الحزمة الآن' : 'Open pack now') : (ar ? 'تم فتح حزمة اليوم' : 'Pack already claimed')),
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
         ),
       ],
       const SizedBox(height: 12),
-      Wrap(spacing: 7, runSpacing: 7, alignment: WrapAlignment.center, children: const [
-        Chip(avatar: Text('🎨'), label: Text('ألوان مؤقتة')),
-        Chip(avatar: Text('⚡'), label: Text('مسرّعات XP')),
-        Chip(avatar: Text('🎴'), label: Text('طاولات نادرة')),
-        Chip(avatar: Text('🎟️'), label: Text('تذاكر')),
+      Wrap(spacing: 7, runSpacing: 7, alignment: WrapAlignment.center, children: [
+        Chip(avatar: const Text('🎨'), label: Text(ar ? 'ألوان مؤقتة' : 'Temporary colours')),
+        Chip(avatar: Text('⚡'), label: Text(ar ? 'مسرّعات XP' : 'XP boosters')),
+        Chip(avatar: Text('🎴'), label: Text(ar ? 'طاولات نادرة' : 'Rare tables')),
+        Chip(avatar: Text('🎟️'), label: Text(ar ? 'تذاكر' : 'Tickets')),
       ]),
     ]);
   }
 
   Widget _buildReward(Map<String, dynamic> item, Color accent, String rarity) {
     final scheme = Theme.of(context).colorScheme;
-    final label = item['label_ar']?.toString() ?? widget.controller.dailyPackReward ?? 'هدية يومية';
+    final label = (item[ar ? 'label_ar' : 'label_en'] ?? item['label_ar'] ?? item['label_en'])?.toString() ?? (ar ? 'هدية يومية' : 'Daily gift');
     final productId = item['product_id']?.toString();
     final hasStoreItem = productId != null && productId.isNotEmpty;
-    final expiryText = hasStoreItem ? widget.controller.remainingForProductV176(productId) : 'أضيفت مباشرة إلى حسابك';
+    final opened = receiptTime(item['opened_at']);
+    final expires = receiptTime(item['expires_at']);
     return TweenAnimationBuilder<double>(
       key: const ValueKey('reward'),
       duration: const Duration(milliseconds: 900),
@@ -610,21 +627,22 @@ class _DailyPackOpeningDialogV176State extends State<DailyPackOpeningDialogV176>
       builder: (_, scale, child) => Transform.scale(scale: scale, child: child),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Align(alignment: AlignmentDirectional.centerEnd, child: IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close_rounded))),
-        Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7), decoration: BoxDecoration(color: accent.withValues(alpha: .14), borderRadius: BorderRadius.circular(30), border: Border.all(color: accent.withValues(alpha: .55))), child: Text('جائزة ${rarityLabel(rarity)}', style: TextStyle(color: accent, fontWeight: FontWeight.w900))),
+        Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7), decoration: BoxDecoration(color: accent.withValues(alpha: .14), borderRadius: BorderRadius.circular(30), border: Border.all(color: accent.withValues(alpha: .55))), child: Text(ar ? 'جائزة ${rarityLabel(rarity)}' : '${rarityLabel(rarity)} reward', style: TextStyle(color: accent, fontWeight: FontWeight.w900))),
         const SizedBox(height: 18),
         Container(width: 165, height: 165, decoration: BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(colors: [accent.withValues(alpha: .42), accent.withValues(alpha: .08), Colors.transparent]), border: Border.all(color: accent.withValues(alpha: .55), width: 2), boxShadow: [BoxShadow(color: accent.withValues(alpha: .35), blurRadius: 48)]), child: Center(child: Text(item['icon']?.toString() ?? '🎁', style: const TextStyle(fontSize: 92)))),
         const SizedBox(height: 16),
-        const Text('مبروك!', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900)),
+        Text(ar ? 'مبروك!' : 'Reward received!', style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900)),
         const SizedBox(height: 7),
         Text(label, textAlign: TextAlign.center, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: accent)),
         const SizedBox(height: 12),
         Container(key: const ValueKey('r131-pack-reward-info'), width: double.infinity, padding: const EdgeInsets.all(13), decoration: BoxDecoration(color: scheme.surfaceContainerHighest.withValues(alpha: .72), borderRadius: BorderRadius.circular(18), border: Border.all(color: scheme.outlineVariant)), child: Column(children: [
-          Text(key: const ValueKey('r131-pack-reward-message'), hasStoreItem ? 'تمت إضافة الجائزة إلى مقتنياتك في المتجر وتفعيلها مباشرة.' : 'تمت إضافة الجائزة مباشرة إلى رصيد حسابك.', textAlign: TextAlign.center, style: TextStyle(color: scheme.onSurfaceVariant, height: 1.5)),
+          Text(key: const ValueKey('r131-pack-reward-message'), hasStoreItem ? (ar ? 'أُضيفت الجائزة إلى مقتنياتك في المتجر.' : 'Added to your store inventory.') : (ar ? 'أُضيفت الجائزة إلى حسابك.' : 'Added to your account.'), textAlign: TextAlign.center, style: TextStyle(color: scheme.onSurfaceVariant, height: 1.5)),
           const SizedBox(height: 6),
-          Text(key: const ValueKey('r131-pack-reward-expiry'), '⌛ $expiryText', style: TextStyle(color: scheme.tertiary, fontWeight: FontWeight.w900)),
+          if (opened != null) Text(ar ? 'وقت الاستلام: $opened' : 'Received: $opened', textAlign: TextAlign.center),
+          if (expires != null) Text(key: const ValueKey('r131-pack-reward-expiry'), ar ? 'تنتهي في: $expires' : 'Expires: $expires', textAlign: TextAlign.center, style: TextStyle(color: scheme.tertiary, fontWeight: FontWeight.w900)),
         ])),
         const SizedBox(height: 16),
-        FilledButton.icon(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.inventory_2_rounded), label: Text(hasStoreItem ? 'العودة إلى المتجر ومشاهدة الجائزة' : 'استمرار'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54), backgroundColor: accent, foregroundColor: Colors.black)),
+        FilledButton.icon(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.inventory_2_rounded), label: Text(hasStoreItem ? (ar ? 'العودة إلى المتجر' : 'Back to store') : (ar ? 'استمرار' : 'Continue')), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54), backgroundColor: accent, foregroundColor: Colors.black)),
       ]),
     );
   }

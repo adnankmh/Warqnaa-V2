@@ -14,7 +14,7 @@ class ProductionConfigService
         return [
             'app' => config('app.name', 'Warqna'),
             'version' => config('warqna.version', '1.9.0'),
-            'build' => (int) config('warqna.build', 700),
+            'build' => (int) config('warqna.build', 701),
             'environment' => app()->environment(),
             'maintenance' => (bool) data_get($flags, 'maintenance_mode.enabled', false),
             'maintenance_message' => (string) data_get($flags, 'maintenance_mode.payload.message', ''),
