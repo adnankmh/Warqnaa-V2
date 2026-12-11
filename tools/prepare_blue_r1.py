@@ -13,7 +13,7 @@ out = stage / "downloads"
 out.mkdir()
 bundle = stage / name
 inputs = stage / "inputs"
-source = "45b43d2e1b8b32fdbf7bf412ba44dc00f3e36b44"
+source = "ca99b8ef61bf767266f00542b0ba2c6e8254d89d"
 expected_apk = "a80c910cf968850bac2cece7e52ec1eef1101a3ce39b104dc39c4936cd7c412e"
 
 def digest(path):
@@ -51,7 +51,7 @@ assert len(images) == 27
 metadata = bundle / "release.json"
 report = json.loads(metadata.read_text())
 report.update(server_commit=source, android_guest_store_run=48301539777,
-              browser_and_server_run=48648677084, screenshots=len(images),
+              browser_and_server_run=48765979615, screenshots=len(images),
               android_extended_test="Android 15 startup and Hand verified. Android 11 guest store and daily pack verified.")
 metadata.write_text(json.dumps(report, indent=2))
 notes = bundle / "اقرأني.txt"

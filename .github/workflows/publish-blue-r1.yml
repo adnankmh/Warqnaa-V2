@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 15
     env:
       REPO: adnankmh/Warqnaa-V2
-      SOURCE: 45b43d2e1b8b32fdbf7bf412ba44dc00f3e36b44
+      SOURCE: ca99b8ef61bf767266f00542b0ba2c6e8254d89d
     steps:
       - uses: actions/checkout@v6
         with:
@@ -32,12 +32,12 @@ jobs:
         run: |
           set -eu
           for i in $(seq 1 65); do
-            state=$(gh api repos/$REPO/actions/runs/48648677084 --jq '.status')
+            state=$(gh api repos/$REPO/actions/runs/48765979615 --jq '.status')
             if [ "$state" = completed ]; then break; fi
             sleep 5
           done
           test "$(gh api repos/$REPO/actions/runs/48301539777 --jq '.conclusion')" = success
-          result=$(gh api repos/$REPO/actions/runs/48648677084 --jq '.head_sha + " " + .conclusion')
+          result=$(gh api repos/$REPO/actions/runs/48765979615 --jq '.head_sha + " " + .conclusion')
           test "$result" = "$SOURCE success"
           python3 product/tools/package_release.py --output-dir "$RUNNER_TEMP/blue/source"
       - name: Collect exact binaries and runtime evidence
@@ -79,7 +79,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: adnankmh/Warqnaa-V2
       TAG: warqnaa-blue-1.9.0-700-rewards-r1-ci1
-      SOURCE: 45b43d2e1b8b32fdbf7bf412ba44dc00f3e36b44
+      SOURCE: ca99b8ef61bf767266f00542b0ba2c6e8254d89d
     steps:
       - uses: actions/download-artifact@v6
         with:
