@@ -36,7 +36,8 @@ jobs:
           script: |
             adb shell wm size 576x1024
             adb shell wm density 210
-            bash tools/android_emulator_smoke.sh apk/warqna-v700-safe.apk frames
+            adb install --no-streaming apk/warqna-v700-safe.apk
+            adb shell am start -W -n com.warqna.warqna_mobile/.MainActivity
             python3 tools/android_guest_screens.py frames/guest
       - if: always()
         uses: actions/upload-artifact@v6
