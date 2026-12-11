@@ -18,7 +18,12 @@ with sync_playwright() as browser_api:
         page.locator(f'[name="{field}"]').fill(value)
     page.locator('form[data-testid="registration-form"] button[type="submit"],form[data-testid="registration-form"] button:not([type])').first.click()
     page.wait_for_url('**/games')
-    page.goto(base + '/store')
+    store_page = page.goto(base + '/store')
+    assert store_page and store_page.ok and page.url.split('?')[0] == base + '/store', (
+        store_page.status if store_page else None, page.url, page.title(),
+        page.locator('h1').all_text_contents()[:2])
+    if not page.locator('a[href$="/rewards#daily-pack"]').count():
+        raise AssertionError(('Missing rewards link from store', page.title(), page.locator('main').inner_text()[:350]))
     page.locator('a[href$="/rewards#daily-pack"]').first.click()
     section = page.locator('#daily-pack')
     button = section.locator('button')

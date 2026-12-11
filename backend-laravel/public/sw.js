@@ -1,6 +1,6 @@
-const WARQNA_CACHE = 'warqna-v139-mobile-app-no-studio';
+const WARQNA_CACHE = 'warqna-blue-public-assets-v2';
 const STATIC_ASSETS = [
-  '/', '/games', '/store', '/rewards', '/offline.html',
+  '/offline.html',
   '/assets/css/app.css', '/assets/css/mobile-app.css',
   '/assets/js/app.js', '/assets/js/mobile-app.js',
   '/manifest.webmanifest',
@@ -27,10 +27,10 @@ self.addEventListener('fetch', event => {
   event.respondWith(
     fetch(req).then(res => {
       const copy = res.clone();
-      if (isAsset || res.headers.get('content-type')?.includes('text/html')) {
+      if (isAsset && url.origin === self.location.origin && res.ok && !res.redirected) {
         caches.open(WARQNA_CACHE).then(cache => cache.put(req, copy)).catch(() => null);
       }
       return res;
-    }).catch(() => caches.match(req).then(cached => cached || caches.match('/offline.html')))
+    }).catch(() => isAsset ? caches.match(req) : req.mode === 'navigate' ? caches.match('/offline.html') : Response.error())
   );
 });
