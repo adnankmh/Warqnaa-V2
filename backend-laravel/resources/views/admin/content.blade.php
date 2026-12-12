@@ -7,7 +7,7 @@ $t = fn($arabic,$english) => $ar ? $arabic : $english;
 $names = ['games'=>$t('الألعاب','Games'),'competitions'=>$t('المنافسات','Competitions'),'clubs'=>$t('النوادي','Clubs'),'tokens'=>$t('حركة التوكنز','Token ledger')];
 @endphp
 <style>
-.wb-content{max-width:64rem;margin:auto;padding:clamp(1rem,3vw,2rem);background:#0a2040;color:#eef6ff;border-radius:1rem}
+.wb-content{box-sizing:border-box;overflow-wrap:anywhere;min-width:0;width:100%;max-width:64rem;margin:auto;padding:clamp(1rem,3vw,2rem);background:#0a2040;color:#eef6ff;border-radius:1rem}
 .wb-content nav,.wb-content .paging{display:flex;flex-wrap:wrap;gap:.65rem;margin:1rem 0}
 .wb-content nav a,.wb-content button,.wb-content .paging a{padding:.55rem .95rem;border-radius:.55rem;color:#eef6ff;background:#164478;border:1px solid #447cb0;text-decoration:none}
 .wb-content nav [aria-current=page],.wb-content button{background:#efd596;color:#132942;font-weight:700}
@@ -16,8 +16,10 @@ $names = ['games'=>$t('الألعاب','Games'),'competitions'=>$t('المناف
 .wb-content .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:.8rem;margin:1rem 0}
 .wb-content label{display:grid;gap:.3rem}.wb-content input,.wb-content select,.wb-content textarea{box-sizing:border-box;width:100%;padding:.6rem;background:#081e35;color:white;border:1px solid #7297b9;border-radius:.4rem;font:inherit}
 .wb-content :focus-visible{outline:3px solid #ffd583;outline-offset:2px}.wb-content .ledger{display:flex;gap:1rem;flex-wrap:wrap}.wb-content .filter{display:flex;gap:.75rem;align-items:end;flex-wrap:wrap}
+.wb-content .fields>* , .wb-content label, .wb-content input, .wb-content textarea, .wb-content select{min-width:0;max-width:100%}
+@media(max-width:600px){.wb-content .fields{grid-template-columns:minmax(0,1fr)}.wb-content h1{font-size:1.4rem}.wb-content .filter label{width:100%}}
 </style>
-<main class="wb-content" dir="{{ $ar?'rtl':'ltr' }}">
+<section class="wb-content" dir="{{ $ar?'rtl':'ltr' }}">
 <h1>{{ $t('إدارة محتوى اللعبة','Game content management') }}</h1>
 <nav aria-label="{{ $t('أقسام الإدارة','Management sections') }}">@foreach($tabs as $tab)<a href="{{ route('admin.content',$tab) }}" @if($section===$tab) aria-current="page" @endif>{{ $names[$tab] }}</a>@endforeach</nav>
 @if(session('content_saved'))<p role="status">{{ $t('تم حفظ التعديل.','Changes saved.') }}</p>@endif
@@ -51,5 +53,18 @@ $names = ['games'=>$t('الألعاب','Games'),'competitions'=>$t('المناف
 @endif
 @empty<p>{{ $t('لا توجد سجلات مطابقة.','No matching records.') }}</p>@endforelse
 @if($rows->hasPages())<div class="paging">@if($rows->previousPageUrl())<a href="{{ $rows->previousPageUrl() }}">{{ $t('السابق','Previous') }}</a>@endif<span>{{ $rows->currentPage() }} / {{ $rows->lastPage() }}</span>@if($rows->nextPageUrl())<a href="{{ $rows->nextPageUrl() }}">{{ $t('التالي','Next') }}</a>@endif</div>@endif
-</main>
+</section>
+<script>
+    // Keep the chat available as an icon while editing, without changing the player's preference.
+    window.addEventListener('load', () => {
+        const dock = document.getElementById('chatDock');
+        const reopen = document.getElementById('chatReopen');
+        if (!dock || !reopen) return;
+        dock.classList.remove('chat-expanded', 'chat-maximized', 'chat-minimized');
+        dock.classList.add('hidden', 'chat-closed');
+        dock.style.display = 'none';
+        reopen.classList.remove('hidden');
+        reopen.style.display = 'grid';
+    });
+</script>
 @endsection
