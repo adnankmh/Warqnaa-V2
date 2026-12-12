@@ -10,7 +10,7 @@ out.mkdir(exist_ok=True)
 def signed_in(browser, username):
     page = browser.new_page(viewport={'width': 1440, 'height': 1000})
     page.on('pageerror', lambda error: print('Browser error', str(error)[:180]))
-    page.goto(base + '/login', wait_until='domcontentloaded')
+    page.goto(base + '/login', wait_until='load')
     form = page.locator('[data-testid="login-form"]')
     form.locator('[name=login]').fill(username)
     form.locator('[name=password]').fill(os.environ['FIXTURE_PASSWORD'])
@@ -22,7 +22,7 @@ def language(page, lang):
     page.wait_for_load_state('networkidle')
     page.locator('.language-switch-btn').first.click()
     expect(page.locator('#languagePanel')).to_be_visible()
-    with page.expect_navigation(wait_until='domcontentloaded'):
+    with page.expect_navigation(wait_until='load'):
         page.locator(f'#languagePanel [data-lang-pick="{lang}"]').click()
     expect(page.locator('html')).to_have_attribute('lang', lang)
 
@@ -35,7 +35,7 @@ def capture(page, name):
 with sync_playwright() as p:
     browser = p.chromium.launch(channel='chrome', headless=True)
     admin = signed_in(browser,'BlueEditor')
-    admin.goto(base + '/admin/content/games', wait_until='domcontentloaded')
+    admin.goto(base + '/admin/content/games', wait_until='load')
     details = admin.locator('.wb-content details').filter(has=admin.locator('input[name=name_en][value="Hand"]'))
     details.locator('summary').click()
     details.locator('[name=text_ar]').fill('رتّب أوراقك في مجموعات قبل النزول.')
@@ -49,12 +49,12 @@ with sync_playwright() as p:
     details.locator('summary').click()
     capture(admin, '02-games-en-mobile')
     for section in ['competitions','clubs','tokens']:
-        admin.goto(base + '/admin/content/' + section, wait_until='domcontentloaded')
+        admin.goto(base + '/admin/content/' + section, wait_until='load')
         if section != 'tokens':
             admin.locator('.wb-content details summary').first.click()
         capture(admin, section + '-en-mobile')
     player = signed_in(browser,'BluePlayer')
-    player.goto(base + '/game-rules', wait_until='domcontentloaded')
+    player.goto(base + '/game-rules', wait_until='load')
     hand = player.locator('#game-hand')
     expect(hand).to_contain_text('رتّب أوراقك')
     hand.screenshot(path=out / 'player-hand-ar.png')
