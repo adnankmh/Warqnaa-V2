@@ -183,14 +183,6 @@
             </div>
         </div>
 
-        <div id="languagePanel" class="top-panel language-picker-panel hidden">
-            <b data-i18n="site_language">{{ $t('لغة الموقع','Site language') }}</b>
-            <p class="muted">{{ $t('اختر اللغة وسيتم تطبيق الاتجاه والترجمة مباشرة على الواجهة.','Choose a language to apply its direction and translations immediately.') }}</p>
-            <div class="language-grid-v138">
-                <button type="button" data-lang-pick="ar" onclick="chooseSiteLanguage('ar')">🇵🇸 عربي</button>
-                <button type="button" data-lang-pick="en" onclick="chooseSiteLanguage('en')">🇬🇧 English</button>            </div>
-        </div>
-
         <div class="userbar">
             <button type="button" class="user-chip player-glow {{ $nameFrame }}" onclick="openProfile({{ auth()->id() }})" style="--player-color:{{ $nameColor }}">
                 {!! flag_img($currentProfile?->country_code ?? 'PS','flag-img flag-small') !!}
@@ -201,7 +193,7 @@
             <a class="tokens tokens-ledger-link-v136" href="{{ route('tokens') }}" title="{{ $t('سجل التوكنز','Token ledger') }}">🪙 {{ token_display($currentUser) }}</a>
             <span id="siteClock" class="site-clock">--:--</span>
             <button type="button" class="theme-switch-btn" onclick="toggleTopPanel('themePanel')" title="{{ $t('الثيمات','Themes') }}" aria-label="{{ $t('فتح قائمة الثيمات','Open theme menu') }}">🎨</button>
-            <button type="button" class="language-switch-btn" aria-controls="languagePanel" onclick="event.stopPropagation(); toggleTopPanel('languagePanel')" title="{{ $t('اللغات','Languages') }}" aria-label="{{ $t('فتح قائمة اللغات','Open language menu') }}">🌐</button>
+            <button type="button" class="language-switch-btn" aria-controls="languagePanel" onclick="document.getElementById('languagePanel').showModal()" title="{{ $t('اللغات','Languages') }}" aria-label="{{ $t('فتح قائمة اللغات','Open language menu') }}">🌐</button>
             <label class="sound-range-wrap" title="{{ $t('تحكم بالصوت من 0 إلى 100','Volume from 0 to 100') }}"><span>🔊</span><input id="soundVolumeRange" type="range" min="0" max="100" step="1" value="80" aria-label="{{ $t('مستوى الصوت','Volume') }}"></label>
             <div id="clubPanel" class="top-panel hidden"><b>{{ $t('إشعارات المجموعات','Club notifications') }}</b><p>{{ $t('طلبات الانضمام وتحديثات المجموعة تظهر هنا داخل نفس الصفحة.','Join requests and club updates appear here without leaving the page.') }}</p><a href="{{route('clubs')}}">{{ $t('فتح المجموعات','Open clubs') }}</a></div>
             <div id="invitePanel" class="top-panel hidden"><b>{{ $t('دعوات الألعاب','Game invitations') }}</b><p>{{ $t('أي دعوة غرفة من لاعب آخر تظهر هنا بدون مغادرة الصفحة.','Room invitations from other players appear here without leaving the page.') }}</p><a href="{{route('notifications')}}">{{ $t('كل الدعوات','All invitations') }}</a></div>
@@ -276,9 +268,23 @@
 <script>
 if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));}
 </script>
+@auth
+<style>
+#languagePanel[open]{display:grid;gap:1rem;text-align:start;border:1px solid #597fa8;border-radius:18px;padding:1.3rem;width:min(23rem,88vw);background:#102e50;color:#fff;box-sizing:border-box}
+#languagePanel::backdrop{background:rgba(0,12,36,.7)}
+#languagePanel button{border:1px solid #74a1cd;padding:.7rem 1rem;background:#164478;color:#fff;cursor:pointer;border-radius:10px}
+#languagePanel button[aria-pressed=true]{background:#efd596;color:#102e50}
+</style>
+<dialog id="languagePanel" aria-labelledby="siteLanguageTitle">
+    <strong id="siteLanguageTitle">{{ $t('لغة الموقع','Site language') }}</strong>
+    <button type="button" lang="ar" data-lang-pick="ar" aria-pressed="{{ app()->isLocale('ar') ? 'true' : 'false' }}" onclick="chooseSiteLanguage('ar')">العربية</button>
+    <button type="button" lang="en" data-lang-pick="en" aria-pressed="{{ app()->isLocale('en') ? 'true' : 'false' }}" onclick="chooseSiteLanguage('en')">English</button>
+    <form method="dialog"><button>{{ $t('إغلاق','Close') }}</button></form>
+</dialog>
+@endauth
 <script>
 async function chooseSiteLanguage(lang) {
-    toggleTopPanel('languagePanel');
+    document.getElementById('languagePanel').close();
     @if(request()->routeIs('admin.content','games','games.library.pro','game.rules','tournaments','clubs'))
     const response = await fetch(window.PREF_URL, {
         method: 'POST',
