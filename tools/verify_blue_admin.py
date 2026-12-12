@@ -9,6 +9,7 @@ out.mkdir(exist_ok=True)
 
 def signed_in(browser, username):
     page = browser.new_page(viewport={'width': 1440, 'height': 1000})
+    page.on('pageerror', lambda error: print('Browser error', str(error)[:180]))
     page.goto(base + '/login', wait_until='domcontentloaded')
     form = page.locator('[data-testid="login-form"]')
     form.locator('[name=login]').fill(username)
@@ -20,6 +21,7 @@ def signed_in(browser, username):
 def language(page, lang):
     page.wait_for_load_state('networkidle')
     page.locator('.language-switch-btn').first.click()
+    expect(page.locator('#languagePanel')).to_be_visible()
     with page.expect_navigation(wait_until='domcontentloaded'):
         page.locator(f'#languagePanel [data-lang-pick="{lang}"]').click()
     expect(page.locator('html')).to_have_attribute('lang', lang)
