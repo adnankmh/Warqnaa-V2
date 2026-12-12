@@ -115,6 +115,8 @@ Route::middleware('auth')->group(function(){
  Route::post('/competitive/rewards/{claim}/claim',[CompetitiveController::class,'claim'])->name('competitive.rewards.claim');
  Route::get('/tournaments',[TournamentController::class,'index'])->name('tournaments'); Route::post('/tournaments',[TournamentController::class,'store'])->name('tournaments.store'); Route::post('/tournaments/{tournament}/join',[TournamentController::class,'join'])->name('tournaments.join'); Route::post('/tournaments/{tournament}/leave',[TournamentController::class,'leave'])->name('tournaments.leave'); Route::post('/tournaments/{tournament}/launch',[TournamentController::class,'launch'])->name('tournaments.launch'); Route::get('/tournaments/{tournament}/replay',[TournamentController::class,'replay'])->name('tournaments.replay');
  Route::prefix('admin')->middleware('admin')->group(function(){
+    Route::get('/content/{section?}', [\App\Http\Controllers\AdminContentController::class, 'index'])->whereIn('section',['games','competitions','clubs','tokens'])->name('admin.content');
+    Route::patch('/content/{section}/{id}', [\App\Http\Controllers\AdminContentController::class, 'update'])->whereIn('section',['games','competitions','clubs'])->whereNumber('id')->name('admin.content.update');
     Route::get('/',[AdminController::class,'index'])->name('admin');
     Route::get('/visual-studio',[\App\Http\Controllers\VisualStudioController::class,'index'])->name('admin.visual-studio');
     Route::post('/visual-studio/publish',[\App\Http\Controllers\VisualStudioController::class,'publish'])->name('admin.visual-studio.publish');

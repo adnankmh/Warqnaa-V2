@@ -90,7 +90,8 @@ $statusLabels=[
                 : ($t->seats_per_match>=4?'Team / placement split':'Winner takes the full prize');
         @endphp
         <div class="pro-card tournament-card tournament-card-wide">
-            <h3>{{ game_icon($t->game->key) }} {{ $gameName }} #{{ $t->id }}</h3>
+            <h3>{{ game_icon($t->game->key) }} {{ $t->name[app()->getLocale()] ?? $gameName }} #{{ $t->id }}</h3>
+            @if(filled($t->description[app()->getLocale()] ?? null))<p>{{ $t->description[app()->getLocale()] }}</p>@endif
             <span class="pill">{{ $statusLabels[$t->status] ?? $t->status }}</span>
             <span class="pill">{{ $t->stages }} {{$ar?'مراحل':'stages'}}</span>
             <span class="pill">{{ $t->seats_per_match }} {{$ar?'مقاعد لكل مباراة':'seats per match'}}</span>

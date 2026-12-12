@@ -27,6 +27,7 @@ $ar = $locale === 'ar';
     <span>{{ $game->partnership ? ($ar ? 'شراكة' : 'Partnership') : ($ar ? 'فردي' : 'Individual') }}</span>
    </div>
    <p>{{ $summary }}</p>
+   @if(filled($game->rules['rules_'.$locale] ?? null))<p style="white-space:pre-line">{{ $game->rules['rules_'.$locale] }}</p>@endif
    @if($guide)
     <div class="rule-card-collapsed-v136"><ul class="core-rule-list">@foreach($coreRules as $r)<li>{{$r}}</li>@endforeach</ul></div>
     <details class="rule-readmore-v136"><summary>{{ $ar ? 'اقرأ المزيد عن قوانين' : 'Read more about' }} {{ $gameName }}</summary><ul class="core-rule-list expanded">@foreach($coreRules as $r)<li>{{$r}}</li>@endforeach</ul></details>

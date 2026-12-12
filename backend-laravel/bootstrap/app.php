@@ -24,6 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // Apple Sign in uses response_mode=form_post. The callback is protected
         // by the one-time OAuth state and must not be rejected by Laravel CSRF.
         $middleware->validateCsrfTokens(except: ['auth/social/*/callback']);
+        $middleware->web(append: [\App\Http\Middleware\ApplySiteLocale::class]);
         $middleware->append(\App\Http\Middleware\RequestContext::class);
         $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
         $middleware->alias([

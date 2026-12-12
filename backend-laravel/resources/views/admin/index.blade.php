@@ -79,6 +79,9 @@ $designerBooleans=['single_activity_lock_enabled'=>'منع اللاعب من ا�
   <button type="button" onclick="document.querySelector('[data-admin-tab=players]')?.click()">اللاعبون</button>
   <button type="button" onclick="document.querySelector('[data-admin-tab=store]')?.click()">المتجر</button>
   <button type="button" onclick="document.querySelector('[data-admin-tab=commerce]')?.click()">التجارة والإعلانات</button>
+  @if(collect(['game_rules','competitive','clubs','economy'])->contains(fn($permission) => auth()->user()?->hasAdminPermission($permission)))
+  <a class="btn primary" href="{{ route('admin.content') }}">{{ app()->isLocale('ar') ? 'إدارة محتوى اللعبة' : 'Game content management' }}</a>
+  @endif
   @if(auth()->user()?->hasAdminPermission('competitive'))<a class="btn primary" href="{{route('admin.competitive')}}">♛ Competitive R12</a>@endif
  </div>
 </section>

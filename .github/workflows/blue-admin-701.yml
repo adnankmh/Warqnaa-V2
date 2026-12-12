@@ -1,0 +1,35 @@
+name: Warqnaa Blue 701 · Administration and player checks
+on:
+  push:
+    branches: [release/blue-701-admin1]
+permissions:
+  contents: read
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: backend-laravel
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, sqlite3, pdo_sqlite, bcmath, intl, gd, zip
+          coverage: none
+      - name: Install Laravel dependencies
+        run: |
+          mkdir -p storage/framework/{cache/data,sessions,views} bootstrap/cache storage/logs
+          cp .env.example .env
+          composer install --no-interaction --prefer-dist --no-progress
+          php artisan key:generate
+      - name: Admin to player integration
+        run: vendor/bin/phpunit tests/Feature/BlueAdminContentTest.php
+      - name: All Laravel tests
+        run: vendor/bin/phpunit
+      - name: Failure details
+        if: failure()
+        run: tail -n 350 storage/logs/laravel.log | grep -E 'ERROR|Exception' | cut -c1-330 | head -15 || true
