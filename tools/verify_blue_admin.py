@@ -18,14 +18,10 @@ def signed_in(browser, username):
     return page
 
 def language(page, lang):
-    status = page.evaluate("""async lang => {
-        const token = document.querySelector('input[name=_token]').value;
-        return (await fetch('/preferences/quick', {method:'POST',
-            headers: {'Accept':'application/json','X-CSRF-TOKEN':token,'Content-Type':'application/json'},
-            body:JSON.stringify({lang})})).status;
-    }""", lang)
-    assert status == 200, status
-    page.reload(wait_until='domcontentloaded')
+    page.wait_for_load_state('networkidle')
+    page.locator('.language-switch-btn').first.click()
+    with page.expect_navigation(wait_until='domcontentloaded'):
+        page.locator(f'#languagePanel [data-lang-pick="{lang}"]').click()
     expect(page.locator('html')).to_have_attribute('lang', lang)
 
 def capture(page, name):

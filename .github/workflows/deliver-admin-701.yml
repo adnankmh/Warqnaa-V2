@@ -6,14 +6,14 @@ permissions:
   contents: read
   actions: read
 env:
-  PRODUCT: 237a25676fb232dc023cbb43e401a98499708ac4
-  CHECK_RUN: '49006282358'
+  PRODUCT: 5cf1f45a3c6cb0949fdcf9e408472ee75521b365
+  CHECK_RUN: '49006648238'
   GH_REPO: ${{ github.repository }}
   TAG: warqnaa-blue-1.9.0-701-admin1
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 14
+    timeout-minutes: 22
     steps:
       - uses: actions/checkout@v6
         with:
@@ -75,7 +75,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          gh run watch "$CHECK_RUN" --exit-status --interval 20 --compact
+          gh run watch "$CHECK_RUN" --exit-status --interval 20
           result=$(gh api "repos/$GH_REPO/actions/runs/$CHECK_RUN" --jq '.head_sha + " " + .conclusion')
           test "$result" = "$PRODUCT success"
           gh release download warqnaa-blue-1.9.0-701 -p '*-Complete.zip' -D "$RUNNER_TEMP"
