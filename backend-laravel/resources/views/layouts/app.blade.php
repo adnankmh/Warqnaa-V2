@@ -40,7 +40,7 @@
     </script>
     @endif
     <script defer src="/assets/js/app.js?v=48-approved-card-faces"></script>
-    <script defer src="/assets/js/mobile-app.js?v=139-mobile-app-no-studio"></script>
+    <script defer src="/assets/js/mobile-app.js?v=701-admin1"></script>
     <script defer src="/assets/js/r36-rummy-workspace.js?v=40-turn-controls"></script>
 <link rel="stylesheet" href="{{ asset('assets/css/r10-1-experience.css') }}?v=221">
 <link rel="stylesheet" href="{{ asset('assets/css/b306-app-parity.css') }}?v=306-parity">
@@ -276,7 +276,7 @@ if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.se
 #languagePanel button[aria-pressed=true]{background:#efd596;color:#102e50}
 </style>
 <dialog id="languagePanel" aria-labelledby="siteLanguageTitle">
-    <strong id="siteLanguageTitle">{{ $t('لغة الموقع','Site language') }}</strong>
+    <strong id="siteLanguageTitle">{{ $t('اختر لغة الموقع','Choose a language') }}</strong>
     <button type="button" lang="ar" data-lang-pick="ar" aria-pressed="{{ app()->isLocale('ar') ? 'true' : 'false' }}" onclick="chooseSiteLanguage('ar')">العربية</button>
     <button type="button" lang="en" data-lang-pick="en" aria-pressed="{{ app()->isLocale('en') ? 'true' : 'false' }}" onclick="chooseSiteLanguage('en')">English</button>
     <form method="dialog"><button>{{ $t('إغلاق','Close') }}</button></form>
