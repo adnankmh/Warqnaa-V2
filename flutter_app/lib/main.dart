@@ -54,6 +54,7 @@ part 'v305_single_table.dart';
 part 'r48_approved_art.dart';
 part 'b307_visual_revolution.dart';
 part 'r35_reference_world.dart';
+part 'r702_catalog.dart';
 part 'r56_blue_quickplay_hub.dart';
 part 'r52_playability.dart';
 part 'r53_prize_opening.dart';
@@ -197,6 +198,8 @@ double proportionalTableWidthV186({
 class AppController extends ChangeNotifier {
   AppController({WarqnaApiClient? api}) : api=api ?? WarqnaApiClient();
   final WarqnaApiClient api;
+  PlayerCatalog? _playerCatalog;
+  int _catalogRequest = 0;
   String? _pendingRoomCodeV174;
   String? _queuedNavigationRouteV175;
   bool _openingNavigationRouteV175 = false;
@@ -1035,6 +1038,7 @@ class AppController extends ChangeNotifier {
       }
       isAuthenticated = true;
       serverConnected = true;
+      if (_playerCatalog == null) unawaited(refreshPlayerCatalog());
       final prefs = await SharedPreferences.getInstance();
       await _storeOfflineCredentials(prefs, username, email, password, admin: isAdmin);
       await refreshServerStoreR36();
@@ -1063,6 +1067,7 @@ class AppController extends ChangeNotifier {
       _applySession(data);
       isAuthenticated = true;
       serverConnected = true;
+      if (_playerCatalog == null) unawaited(refreshPlayerCatalog());
       final prefs = await SharedPreferences.getInstance();
       await _storeOfflineCredentials(prefs, username, email, password, admin: isAdmin);
       unawaited(_refreshPushRegistration());
@@ -1096,6 +1101,7 @@ class AppController extends ChangeNotifier {
           _applySession(status);
           isAuthenticated = true;
           serverConnected = true;
+      if (_playerCatalog == null) unawaited(refreshPlayerCatalog());
           await _save();
           unawaited(_refreshPushRegistration());
           unawaited(startConnectivityMonitorV173());
@@ -1159,6 +1165,8 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    _catalogRequest++;
+    _playerCatalog = null;
     if (serverConnected) {
       final pushToken = PushNotifications.currentToken;
       if (pushToken != null && pushToken.isNotEmpty) {
@@ -1184,6 +1192,8 @@ class AppController extends ChangeNotifier {
   }
 
   void _applySession(Map<String, dynamic> data) {
+    _catalogRequest++;
+    _playerCatalog = PlayerCatalog.parse(authToken ?? '', api.baseUrl, data['games']);
     syncServerStoreR36(data['store']);
     final user = data['user'];
     final wallet = data['wallet'];
@@ -3755,7 +3765,7 @@ Future<void> showHomeGamesSelector(BuildContext context, AppController controlle
             return CheckboxListTile(
               value: checked,
               secondary: SizedBox(width: 46, height: 46, child: R34GameEmblem(gameId: game.id, compact: true)),
-              title: Text(L.t(controller.localeCode, game.id), style: const TextStyle(fontWeight: FontWeight.w800)),
+              title: Text(controller.gameName(game.id), style: const TextStyle(fontWeight: FontWeight.w800)),
               subtitle: Text(checked ? '${selected.toList().indexOf(game.id) + 1}/4' : L.t(controller.localeCode, 'tapToSelect')),
               onChanged: (value) {
                 if (value == true && selected.length >= 4) {
@@ -3803,6 +3813,18 @@ class _GamesPageState extends State<GamesPage> {
   String family = 'all';
   bool favoritesOnly = false;
   final searchController = TextEditingController();
+  bool refreshing = false;
+
+  Future<void> reloadCatalog() async {
+    setState(() => refreshing = true);
+    final updated = await widget.controller.refreshPlayerCatalog();
+    if (!mounted) return;
+    setState(() => refreshing = false);
+    final ar = widget.controller.localeCode == 'ar';
+    showToast(context, updated
+        ? (ar ? 'تم تحديث الألعاب والقواعد' : 'Games and rules updated')
+        : (ar ? 'تعذّر التحديث. حاول مجددًا.' : 'Update failed. Please try again.'));
+  }
 
   @override
   void dispose() {
@@ -3823,10 +3845,13 @@ class _GamesPageState extends State<GamesPage> {
   Widget build(BuildContext context) {
     final lang = widget.controller.localeCode;
     final ar = lang == 'ar';
-    final catalogue = customerGamesR101;
-    final pool = favoritesOnly ? widget.controller.homeGames : catalogue;
+    final catalogue = widget.controller.visibleGames;
+    final pool = favoritesOnly
+        ? widget.controller.homeGames.where(widget.controller.isGameVisible).toList()
+        : catalogue;
     final visible = pool.where((g) =>
-      matchesGameSearchR36(g, query, family: family)).toList(growable: false);
+      matchesGameSearchR36(g, query, family: family,
+        extraNames: "${widget.controller.gameName(g.id, 'ar')} ${widget.controller.gameName(g.id, 'en')}")).toList(growable: false);
     final families = <(String, String)>[
       ('all', ar ? 'جميع الألعاب' : 'All games'),
       ('tarneeb', ar ? 'طرنيب' : 'Tarneeb'),
@@ -3842,7 +3867,8 @@ class _GamesPageState extends State<GamesPage> {
           title: ar ? 'مكتبة الألعاب' : 'Game library',
           icon: Icons.style_rounded,
           actionLabel: '+ ${L.t(lang, 'createRoom')}',
-          onAction: () => showCreateRoom(context, widget.controller, customerGamesR101[1]),
+          onAction: catalogue.isEmpty ? null : () => showCreateRoom(context, widget.controller,
+            catalogue.firstWhere((g) => g.id == 'trix', orElse: () => catalogue.first)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             TextField(
               key: const ValueKey('r36-game-search'),
@@ -3898,6 +3924,14 @@ class _GamesPageState extends State<GamesPage> {
                 style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w700)),
             ),
             Wrap(spacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              if (widget.controller.serverConnected && widget.controller.authToken != null)
+                IconButton(
+                  tooltip: ar ? 'تحديث الألعاب والقواعد' : 'Refresh games and rules',
+                  onPressed: refreshing ? null : reloadCatalog,
+                  icon: refreshing
+                      ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.sync_rounded),
+                ),
               FilterChip(
                 key: const ValueKey('library-favorites'),
                 avatar: const Icon(Icons.star_rounded, size: 18),
@@ -3947,6 +3981,7 @@ class _GamesPageState extends State<GamesPage> {
             itemCount: visible.length,
             itemBuilder: (_, i) => R35ArtGameCard(
               game: visible[i],
+              displayName: widget.controller.gameName(visible[i].id),
               locale: lang,
               favorite: widget.controller.homeGameIds.contains(visible[i].id),
               onTap: () => showGameLobby(context, widget.controller, visible[i]),
@@ -3958,7 +3993,7 @@ class _GamesPageState extends State<GamesPage> {
           child: R229GameHallQuickLinks(
             locale: lang,
             onLeaderboard: () => showLeaderboard(context, widget.controller),
-            onRules: () => showRules(context, lang, 'tarneeb'),
+            onRules: () => showRules(context, lang, 'tarneeb', controller: widget.controller),
             onCompetitions: () => showCompetitions(context, widget.controller),
             onTap: () => showFriends(context, widget.controller),
           ),
@@ -5315,7 +5350,7 @@ class _TarneebRoomPageState extends State<TarneebRoomPage> {
             children: [
               RoomTool(icon:(compactLandscape?compactLandscapeChatOpen:chatOpen)?Icons.chat_bubble:Icons.chat_bubble_outline,onTap:()=>setState((){if(compactLandscape){compactLandscapeChatOpen=!compactLandscapeChatOpen;}else{chatOpen=!chatOpen;}})),
               RoomTool(icon: Icons.emoji_emotions_outlined, onTap: () => setState(() => reactionsOpen = !reactionsOpen)),
-              RoomTool(icon: Icons.menu_book_outlined, onTap: () => showRules(context, widget.controller.localeCode, 'tarneeb')),
+              RoomTool(icon: Icons.menu_book_outlined, onTap: () => showRules(context, widget.controller.localeCode, 'tarneeb', controller: widget.controller)),
               RoomTool(icon: Icons.history_rounded, onTap: () => _showGameLog(context)),
               RoomTool(icon: Icons.more_horiz, onTap: () => _showRoomMore(context)),
             ],
@@ -5425,7 +5460,7 @@ class _TarneebRoomPageState extends State<TarneebRoomPage> {
             ListTile(leading: const Icon(Icons.smart_toy_outlined), title: Text(_tr('تدريب مع الكمبيوتر', 'Practice with computer players'))),
             if (widget.controller.vipDays > 0) ListTile(leading: const Icon(Icons.pause_circle_outline), title: Text(awayMode ? _tr('العودة للعب', 'Return to play') : _tr('وضع غائب', 'Away mode')), onTap: () { Navigator.pop(sheetContext); setState(() { awayMode = !awayMode; widget.controller.setAwayMode(awayMode); }); }),
             ListTile(leading: const Icon(Icons.screen_rotation_rounded), title: Text(_tr('تدوير الشاشة', 'Rotate screen')), onTap: () { Navigator.pop(sheetContext); widget.controller.toggleOrientationMode(); }),
-            ListTile(leading: const Icon(Icons.menu_book), title: Text(_tr('قوانين اللعبة', 'Game rules')), onTap: () { Navigator.pop(sheetContext); showRules(context, widget.controller.localeCode, 'tarneeb'); }),
+            ListTile(leading: const Icon(Icons.menu_book), title: Text(_tr('قوانين اللعبة', 'Game rules')), onTap: () { Navigator.pop(sheetContext); showRules(context, widget.controller.localeCode, 'tarneeb', controller: widget.controller); }),
             ListTile(leading: const Icon(Icons.settings), title: Text(_tr('إعدادات اللعبة', 'Game settings')), onTap: () { Navigator.pop(sheetContext); showSettings(context, widget.controller); }),
             ListTile(leading: const TarneebLeaveTableIconR184(), title: Text(_tr('مغادرة الغرفة', 'Leave table')), onTap: () { Navigator.pop(sheetContext); confirmLeaveGameV151(context, widget.controller, 'tarneeb'); }),
           ],
@@ -6511,7 +6546,7 @@ class _ServerEngineRoomPageState extends State<ServerEngineRoomPage> with Widget
     return Scaffold(
       appBar: AppBar(
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(L.t(widget.controller.localeCode, widget.game.id), maxLines: 1, overflow: TextOverflow.ellipsis,
+          Text(widget.controller.gameName(widget.game.id), maxLines: 1, overflow: TextOverflow.ellipsis,
             style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
           Text(localSession != null ? _roomText('تدريب مع الكمبيوتر', 'Practice with computer') : _roomText('غرفة $roomCode', 'Room $roomCode'),
             maxLines: 1,
@@ -6527,7 +6562,7 @@ class _ServerEngineRoomPageState extends State<ServerEngineRoomPage> with Widget
               switch (value) {
                 case 'away': setState(() { awayMode = !awayMode; widget.controller.setAwayMode(awayMode); });
                 case 'orientation': widget.controller.toggleOrientationMode();
-                case 'rules': showRules(context, widget.controller.localeCode, widget.game.id);
+                case 'rules': showRules(context, widget.controller.localeCode, widget.game.id, controller: widget.controller);
                 case 'leave': confirmLeaveGameV151(context, widget.controller, widget.game.id);
               }
             },
@@ -6945,7 +6980,7 @@ class _ServerEngineRoomPageState extends State<ServerEngineRoomPage> with Widget
             children: [
               RoomTool(icon: chatOpen ? Icons.chat_bubble : Icons.chat_bubble_outline, onTap: () => setState(() => chatOpen = !chatOpen)),
               RoomTool(icon: Icons.emoji_emotions_outlined, onTap: () => setState(() => reactionsOpen = !reactionsOpen)),
-              RoomTool(icon: Icons.menu_book_outlined, onTap: () => showRules(context, widget.controller.localeCode, widget.game.id)),
+              RoomTool(icon: Icons.menu_book_outlined, onTap: () => showRules(context, widget.controller.localeCode, widget.game.id, controller: widget.controller)),
               if (room?['is_owner'] == true) RoomTool(icon: Icons.manage_accounts_rounded, onTap: _showRoomMembersManager),
               RoomTool(icon: Icons.refresh, onTap: _timeout),
               RoomTool(icon: Icons.exit_to_app, onTap: () => confirmLeaveGameV151(context, widget.controller, widget.game.id)),
@@ -9866,7 +9901,7 @@ void showGameLobby(BuildContext context, AppController controller, GameInfo game
       children: [
         B307PageHero(
           icon: Icons.style_rounded,
-          title: L.t(controller.localeCode, game.id),
+          title: controller.gameName(game.id),
           subtitle: ar
               ? (controller.serverConnected ? 'اختر طريقة اللعب وادخل إلى طاولة ورقنا بسرعة.' : 'تدرّب مع لاعبي الكمبيوتر على هذا الجهاز.')
               : (controller.serverConnected ? 'Choose how to play and enter your Warqnaa table quickly.' : 'Practice with computer players on this device.'),
@@ -9969,7 +10004,7 @@ void showGameLobby(BuildContext context, AppController controller, GameInfo game
               mainAxisSpacing: 8,
               childAspectRatio: cellWidth / scaledTileHeight,
               children: [
-                _R31LobbyTool(icon: Icons.menu_book_rounded, label: L.t(controller.localeCode, 'rules'), onTap: () => showRules(context, controller.localeCode, game.id)),
+                _R31LobbyTool(icon: Icons.menu_book_rounded, label: L.t(controller.localeCode, 'rules'), onTap: () => showRules(context, controller.localeCode, game.id, controller: controller)),
                 _R31LobbyTool(icon: Icons.leaderboard_rounded, label: L.t(controller.localeCode, 'leaderboard'), onTap: () => showLeaderboard(context, controller)),
                 _R31LobbyTool(icon: Icons.add_box_rounded, label: L.t(controller.localeCode, 'createRoom'), onTap: () => showCreateRoom(context, controller, game)),
                 _R31LobbyTool(icon: Icons.public_rounded, label: L.t(controller.localeCode, 'openRooms'), onTap: () => showAvailableRooms(context, controller, game)),
@@ -10092,7 +10127,7 @@ class _QuickTableSetupState extends State<_QuickTableSetup> {
         label: Text(ar ? 'العب الآن' : 'Play now'),
         style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
         onPressed: () => widget.onPlay(RoomLaunchOptions(
-          roomName: L.t(widget.controller.localeCode, widget.game.id),
+          roomName: widget.controller.gameName(widget.game.id),
           playerCount: seats,
           botCount: seats - 1,
           singleRound: singleRound,
@@ -10246,7 +10281,7 @@ Future<void> showAvailableRooms(BuildContext context, AppController controller, 
       rooms = <Map<String, dynamic>>[
         <String, dynamic>{
           'code': 'LOCAL-${game.id.toUpperCase()}-1',
-          'name': '${L.t(controller.localeCode, game.id)} • تدريب المحترفين',
+          'name': '${controller.gameName(game.id)} • تدريب المحترفين',
           'voice_enabled': false,
           'players': 3,
           'max_players': 4,
@@ -10259,7 +10294,7 @@ Future<void> showAvailableRooms(BuildContext context, AppController controller, 
         },
         <String, dynamic>{
           'code': 'LOCAL-${game.id.toUpperCase()}-2',
-          'name': '${L.t(controller.localeCode, game.id)} • طاولة سريعة',
+          'name': '${controller.gameName(game.id)} • طاولة سريعة',
           'voice_enabled': false,
           'players': 2,
           'max_players': 4,
@@ -10584,7 +10619,7 @@ ThemeData r255RoomCreationTheme(BuildContext context) {
 void showCreateRoom(BuildContext context, AppController controller, GameInfo game, {bool initialVoice = false}) {
   final navigator = Navigator.of(context, rootNavigator: true);
   final ar = controller.localeCode == 'ar';
-  final nameController = TextEditingController(text: '${L.t(controller.localeCode, game.id)} • ${controller.displayName}');
+  final nameController = TextEditingController(text: '${controller.gameName(game.id)} • ${controller.displayName}');
   final passwordController = TextEditingController();
   var visibility = 'public';
   var voiceEnabled = initialVoice;
@@ -11027,9 +11062,12 @@ class _StoreFact extends StatelessWidget {
   Widget build(BuildContext context) => PremiumPanel(child: Padding(padding: const EdgeInsets.all(11), child: Column(children: [Text('$icon $label', style: const TextStyle(color: Colors.white60, fontSize: 9)), const SizedBox(height: 4), Text(value, style: const TextStyle(fontWeight: FontWeight.w900))])));
 }
 
-void showRules(BuildContext context, String lang, String gameId) {
+void showRules(BuildContext context, String lang, String gameId, {AppController? controller}) {
   final colors = Theme.of(context).colorScheme;
-  final info = gameRuleBook[gameId] ?? gameRuleBook['tarneeb']!;
+  final info = localizedGameRules(gameId, lang);
+  final ar = lang == 'ar';
+  final note = controller?.ruleNote(gameId, lang);
+  final title = controller?.gameName(gameId, lang) ?? L.t(lang, gameId);
   showPremiumSheet(
     context,
     child: Column(
@@ -11040,9 +11078,9 @@ void showRules(BuildContext context, String lang, String gameId) {
             Container(width: 52, height: 52, alignment: Alignment.center, decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: .12), borderRadius: BorderRadius.circular(16)), child: Text(info.icon, style: const TextStyle(fontSize: 29))),
             const SizedBox(width: 11),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${L.t(lang, 'rules')} — ${L.t(lang, gameId)}', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+              Text('${L.t(lang, 'rules')} — $title', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
               Text(
-                '${info.players} لاعبين • ${info.deck} • ${info.hand}',
+                '${info.players} ${ar ? 'لاعبين' : 'players'} • ${info.deck} • ${info.hand}',
                 key: const ValueKey('r120-rules-metadata'),
                 style: TextStyle(
                   color: colors.onSurfaceVariant,
@@ -11053,13 +11091,19 @@ void showRules(BuildContext context, String lang, String gameId) {
           ],
         ),
         const SizedBox(height: 13),
-        _RuleSection(title: 'طريقة اللعب', icon: Icons.style_rounded, text: info.play),
+        if (note != null) ...[
+          _RuleSection(title: ar ? 'ملاحظات الإدارة' : 'Organizer notes', icon: Icons.campaign_outlined, text: note),
+          const SizedBox(height: 8),
+        ],
+        _RuleSection(title: ar ? 'طريقة اللعب' : 'How to play', icon: Icons.style_rounded, text: info.play),
         const SizedBox(height: 8),
-        _RuleSection(title: 'الحركات القانونية', icon: Icons.verified_outlined, text: info.legal),
+        _RuleSection(title: ar ? 'الحركات القانونية' : 'Legal moves', icon: Icons.verified_outlined, text: info.legal),
         const SizedBox(height: 8),
-        _RuleSection(title: 'الفوز والخسارة', icon: Icons.emoji_events_outlined, text: info.win),
+        _RuleSection(title: ar ? 'الفوز والخسارة' : 'Scoring and winning', icon: Icons.emoji_events_outlined, text: info.win),
         const SizedBox(height: 8),
-        _RuleSection(title: 'العدالة والمحرك', icon: Icons.security_rounded, text: 'التوزيع يتم بالخلط داخل المحرك، وتتحقق الجهة الخادمة من كل حركة قبل اعتمادها. لا تُكشف أوراق الخصوم، ولا تُخصم توكنز من اللعب.'),
+        _RuleSection(title: ar ? 'اللعب العادل' : 'Fair play', icon: Icons.security_rounded,
+          text: ar ? 'يتحقق الخادم من الحركات في اللعب المتصل. راجع رسوم المنافسة قبل التسجيل.'
+                   : 'The server checks moves in online play. Review any tournament entry fee before joining.'),
       ],
     ),
   );
@@ -11083,10 +11127,10 @@ const gameRuleBook = <String, GameRuleInfo>{
   'trix': GameRuleInfo(icon:'🃏',players:'4',deck:'52 ورقة',hand:'13 ورقة',play:'لكل لاعب مملكة يختار فيها عقود شيخ الكبة والبنات والديناري واللطوش وتركس.',legal:'تختلف الحركة بحسب العقد، مع اتباع النوع في عقود اللمّات وترتيب تنازلي خاص في عقد تركس.',win:'بعد اكتمال الممالك والعقود تُجمع النقاط، ويفوز صاحب أعلى مجموع.'),
   'trix_partner': GameRuleInfo(icon:'👥',players:'4',deck:'52 ورقة',hand:'13 ورقة',play:'قواعد تركس نفسها ضمن فريقين متقابلين، وتُدار الممالك والعقود بنظام الشراكة.',legal:'يفرض المحرك قيود كل عقد واتباع النوع، ويجمع نتيجة الشريكين.',win:'يفوز الفريق صاحب أعلى مجموع بعد اكتمال العقود.'),
   'trix_complex': GameRuleInfo(icon:'👑',players:'4',deck:'52 ورقة',hand:'13 ورقة',play:'عقد الكمبلكس يجمع عقوبات شيخ الكبة والبنات والديناري واللطوش، بينما يُلعب تركس كعقد مستقل.',legal:'اتباع النوع إلزامي في اللمّات، وتطبق كل عقوبات الكمبلكس على الأوراق المأخوذة.',win:'تُجمع نتائج جولات الكمبلكس وتركس، والأعلى نقاطاً يفوز.'),
-  'hand': GameRuleInfo(icon:'🂮',players:'2–5',deck:'مجموعتان + جوكران',hand:'14 ثم 15 للبادي',play:'يسحب اللاعب من الرزمة أو المكشوف، ينزل مجموعات أو تسلسلات صحيحة، ثم يرمي ورقة لينهي دوره.',legal:'لا يجوز إنهاء الدور دون رمي، ويجب احترام حد النزول وترتيب المجموعات ومنع التركيبات غير الصحيحة.',win:'تنتهي الجولة عند إنهاء يد لاعب، وتُحسب قيمة الأوراق المتبقية على الآخرين عبر عدة جولات.'),
+  'hand': GameRuleInfo(icon:'🂮',players:'2–5',deck:'مجموعتان + جوكران',hand:'14 ورقة و15 للبادئ',play:'يسحب اللاعب من الرزمة أو المكشوف، ينزل مجموعات أو تسلسلات صحيحة، ثم يرمي ورقة لينهي دوره.',legal:'لا يجوز إنهاء الدور دون رمي، ويجب احترام حد النزول وترتيب المجموعات ومنع التركيبات غير الصحيحة.',win:'تنتهي الجولة عند إنهاء يد لاعب، وتُحسب قيمة الأوراق المتبقية على الآخرين عبر عدة جولات.'),
   'hand_partner': GameRuleInfo(icon:'🤝',players:'4',deck:'106 أوراق',hand:'14 ورقة',play:'هاند لفريقين، مع نزول وتركيب مشترك بين الشريكين بعد فتح الفريق.',legal:'سحب ثم نزول/تركيب ثم رمي، ولا يجوز استخدام مجموعات الخصم.',win:'تُجمع نقاط الفريق وتخصم الأوراق المتبقية، والفريق الأعلى بعد الجولات يفوز.'),
   'saudi_hand': GameRuleInfo(icon:'🇸🇦',players:'2–5',deck:'106 أوراق',hand:'14 ورقة',play:'سحب ثم نزول مجموعات أو تسلسلات وتركيب ثم رمي، وفق نمط الهاند السعودي.',legal:'يطبق المحرك شروط النزول والجوكر والبناكل ومنع الرميات غير القانونية.',win:'الفائز يفرغ يده أولاً وتُحتسب الأوراق المتبقية على الخاسرين.'),
-  'banakil': GameRuleInfo(icon:'🎴',players:'2–4',deck:'مجموعتان + جوكران',hand:'14 ورقة',play:'تكوين مجموعات وتسلسلات باستخدام الأوراق الطبيعية والبناكل/الجوكر ضمن ضوابطها.',legal:'يجب السحب أولاً والرمي أخيراً، ولا تُقبل مجموعة تخالف الحد الأدنى أو نسبة الأوراق الطبيعية.',win:'ينهي اللاعب أو الفريق يده ويجمع نقاط النزول مقابل خصم الأوراق الباقية.'),
+  'banakil': GameRuleInfo(icon:'🎴',players:'2 أو 4',deck:'106 أوراق',hand:'18 ورقة و19 للبادئ',play:'يرمي البادئ أولًا. في الأدوار التالية اسحب ثم نزّل مجموعات من ثلاث أوراق فأكثر دون حد افتتاحي للنقاط، واختم برمي ورقة.',legal:'عند سحب ورقة مدفونة تأخذها وكل الأوراق الأحدث فوقها. يمكنك الإضافة إلى مجموعات شريكك دون مجموعات الخصم.',win:'ينهي اللاعب أو الفريق يده ويجمع نقاط النزول مقابل خصم الأوراق الباقية.'),
   'pinochle': GameRuleInfo(icon:'🂫',players:'2–4',deck:'48 ورقة',hand:'12 ورقة',play:'مزايدة ثم اختيار الحكم وإعلان المشاريع، وبعدها لعب اللمّات.',legal:'اتباع النوع والحكم وإجبار الفوز عند توفره وفق نمط البناكل الكلاسيكي.',win:'تجمع نقاط المشاريع واللمّات ويجب تحقيق العقد، وإلا تُخصم قيمة المزايدة.'),
   'baloot': GameRuleInfo(icon:'♠️',players:'4',deck:'32 ورقة',hand:'8 أوراق',play:'فريقان يختاران صن أو حكم ثم يلعبان ثماني لمّات مع مشاريع اختيارية.',legal:'اتباع النوع إلزامي، وفي الحكم تطبق قواعد القطع والعلو وترتيب الحكم الخاص.',win:'تُحسب قيم الأوراق والمشاريع، ويفوز الفريق الذي يصل للهدف قبل منافسه.'),
   'domino': GameRuleInfo(icon:'🁫',players:'2–4',deck:'28 قطعة دبل-ستة',hand:'7 قطع',play:'توضع قطعة على أحد طرفي السلسلة بشرط مطابقة الرقم المفتوح.',legal:'إن لم توجد قطعة صالحة يسحب أو يمر اللاعب حسب النمط. لا يمكن اللعب على طرف غير مطابق.',win:'يفوز من ينهي قطعه أولاً؛ وعند الإغلاق يفوز الأقل مجموعاً وتُحسب قطع الآخرين.'),

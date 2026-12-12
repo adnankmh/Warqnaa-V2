@@ -185,9 +185,9 @@ class R51FeaturedGamesAndTournaments extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ar = controller.localeCode == 'ar';
-    final pinned = controller.homeGames;
+    final pinned = controller.homeGames.where(controller.isGameVisible).toList();
     final pinnedIds = pinned.map((game) => game.id).toSet();
-    final games = [...pinned, ...customerGamesR101.where((game) => !pinnedIds.contains(game.id))]
+    final games = [...pinned, ...controller.visibleGames.where((game) => !pinnedIds.contains(game.id))]
         .take(6).toList(growable: false);
     return LayoutBuilder(builder: (context, featured) {
       final stacked = featured.maxWidth < 760;
@@ -215,6 +215,7 @@ class R51FeaturedGamesAndTournaments extends StatelessWidget {
           ),
           itemBuilder: (context, index) => R35ArtGameCard(
             game: games[index],
+            displayName: controller.gameName(games[index].id),
             locale: controller.localeCode,
             favorite: pinnedIds.contains(games[index].id),
             onTap: () => showGameLobby(context, controller, games[index]),
@@ -405,7 +406,8 @@ class R35ChampionBanner extends StatelessWidget {
 }
 
 class R35ArtGameCard extends StatelessWidget {
-  const R35ArtGameCard({super.key, required this.game, required this.locale, required this.onTap, this.favorite = false});
+  const R35ArtGameCard({super.key, required this.game, required this.locale, required this.onTap, this.favorite = false, this.displayName});
+  final String? displayName;
   final GameInfo game;
   final String locale;
   final VoidCallback onTap;
@@ -417,7 +419,7 @@ class R35ArtGameCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
-    label: L.t(locale, game.id),
+    label: (displayName ?? L.t(locale, game.id)),
     child: InkWell(
       key: ValueKey('r35-game-${game.id}'),
       borderRadius: BorderRadius.circular(13),
@@ -465,7 +467,7 @@ class R35ArtGameCard extends StatelessWidget {
               color: R35ReferenceColors.navy,
               border: Border(top: BorderSide(color: Color(0xff447ba4))),
             ),
-            child: Text(L.t(locale, game.id), textAlign: TextAlign.center,
+            child: Text((displayName ?? L.t(locale, game.id)), textAlign: TextAlign.center,
               maxLines: 2, overflow: TextOverflow.ellipsis,
               style: const TextStyle(color: Colors.white, fontSize: 16, height: 1.25, fontWeight: FontWeight.w900)),
           ),

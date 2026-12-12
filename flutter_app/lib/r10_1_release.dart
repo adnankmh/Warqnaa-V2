@@ -21,10 +21,10 @@ String gameFamilyR36(String id) {
   return id == 'baloot' ? 'gulf' : id;
 }
 
-bool matchesGameSearchR36(GameInfo game, String query, {String family = 'all'}) {
+bool matchesGameSearchR36(GameInfo game, String query, {String family = 'all', String extraNames = ''}) {
   if (family != 'all' && gameFamilyR36(game.id) != family) return false;
   final aliases = game.id == 'basra' ? 'بصرة بصره باصره basrah' : '';
-  final text = normalizeGameSearchR36('${game.id} ${L.t('ar', game.id)} ${L.t('en', game.id)} $aliases');
+  final text = normalizeGameSearchR36('${game.id} ${L.t('ar', game.id)} ${L.t('en', game.id)} $aliases $extraNames');
   final words = normalizeGameSearchR36(query).split(' ').where((word) => word.isNotEmpty);
   return words.every(text.contains);
 }

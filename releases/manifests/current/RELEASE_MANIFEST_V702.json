@@ -1,0 +1,16 @@
+{
+  "version": "1.9.0",
+  "build": 702,
+  "full": "1.9.0+702",
+  "release": "v702",
+  "display_release": "R7",
+  "name": "Warqnaa — Runtime Verification & Delivery",
+  "baseline": "1.9.0+701",
+  "baseline_commit": "23664ec748fb1f3b315c06a02117d7d149479dad",
+  "scope": [
+    "Admin 1 content sync for the game hall and rules",
+    "English rules for all 12 titles",
+    "Banakil dealing guide",
+    "Android and web distribution"
+  ]
+}

@@ -245,6 +245,7 @@ class _R12CompetitiveArenaPageState extends State<R12CompetitiveArenaPage> with 
     if (!mounted) return;
     final rounds = _r12List(_r12Map(details['bracket'])['rounds']);
     final tournament = Map<String, dynamic>.from(details);
+    final description = _r12Local(tournament['description'], widget.controller.localeCode, '').trim();
 
     await showModalBottomSheet<void>(
       context: context,
@@ -262,6 +263,8 @@ class _R12CompetitiveArenaPageState extends State<R12CompetitiveArenaPage> with 
               _r12Local(tournament['name'], widget.controller.localeCode, tournament['key']?.toString() ?? 'Cup'),
               style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w900),
             ),
+            if (description.isNotEmpty)
+              Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(description)),
             Text(
               '${r21CompetitiveLabel(widget.controller.localeCode, tournament['format']?.toString() ?? 'single_elimination')} • ${r21CompetitiveLabel(widget.controller.localeCode, tournament['scope']?.toString() ?? 'global')}',
               style: const TextStyle(color: _r12Gold),
