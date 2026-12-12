@@ -6,8 +6,8 @@ permissions:
   contents: read
   actions: read
 env:
-  PRODUCT: 6e985adf631981f2ad2d3cf40cdee3bfb1e1bbd7
-  CHECK_RUN: '49007085928'
+  PRODUCT: 58c0c855b5ad41b8075a18a37b3fd842adee05e5
+  CHECK_RUN: '49007362993'
   GH_REPO: ${{ github.repository }}
   TAG: warqnaa-blue-1.9.0-701-admin1
 jobs:
