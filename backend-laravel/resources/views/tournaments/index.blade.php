@@ -92,6 +92,7 @@ $statusLabels=[
         <div class="pro-card tournament-card tournament-card-wide">
             <h3>{{ game_icon($t->game->key) }} {{ $t->name[app()->getLocale()] ?? $gameName }} #{{ $t->id }}</h3>
             @if(filled($t->description[app()->getLocale()] ?? null))<p>{{ $t->description[app()->getLocale()] }}</p>@endif
+            @if(filled($t->name[app()->getLocale()] ?? null))<span class="pill">{{ $gameName }}</span>@endif
             <span class="pill">{{ $statusLabels[$t->status] ?? $t->status }}</span>
             <span class="pill">{{ $t->stages }} {{$ar?'مراحل':'stages'}}</span>
             <span class="pill">{{ $t->seats_per_match }} {{$ar?'مقاعد لكل مباراة':'seats per match'}}</span>
@@ -107,6 +108,7 @@ $statusLabels=[
             @else
                 <form method="post" action="{{ route('tournaments.join', $t) }}">
                     @csrf
+                    <input type="hidden" name="expected_entry_fee" value="{{ $t->entry_fee }}">
                     <button>{{$ar?'دخول المنافسة':'Join competition'}}</button>
                 </form>
 
@@ -131,14 +133,17 @@ $statusLabels=[
 </div>
 </div>
 
-<script>
-const tourUi=@json($ar ? [
+@php
+$tourUi = $ar ? [
  'seatUnit'=>'مقعد/لاعب','final'=>'نهائي فقط','semi'=>'نصف نهائي ثم نهائي','quarter'=>'ربع نهائي ثم نصف نهائي ثم نهائي','sixteen'=>'ثمن نهائي ثم ربع نهائي ثم نصف نهائي ثم نهائي',
  'create'=>'سيتم إنشاء منافسة من','deduct'=>'سيخصم من صاحب المنافسة','creationFee'=>'رسوم إنشاء','basePrize'=>'جائزة أساسية','tokens'=>'توكنز','required'=>'عدد المقاعد المطلوب','estimated'=>'الجائزة المتوقعة بعد امتلاء التسجيل','distribution'=>'توزيع تقديري','first'=>'الأول','second'=>'الثاني','semifinal'=>'المربع','winnerAll'=>'الفائز يأخذها كاملة','leaderboard'=>'XP/صدارة: الأول 1000، الثاني 600، نصف النهائي 350، ربع النهائي 150'
 ] : [
  'seatUnit'=>'seat/player','final'=>'Final only','semi'=>'Semi-final then final','quarter'=>'Quarter-final, semi-final, final','sixteen'=>'Round of 16, quarter-final, semi-final, final',
  'create'=>'Competition size','deduct'=>'Organizer deduction','creationFee'=>'creation fee','basePrize'=>'base prize','tokens'=>'tokens','required'=>'Required seats','estimated'=>'Estimated prize after registration fills','distribution'=>'Estimated distribution','first'=>'first','second'=>'second','semifinal'=>'semi-finalists','winnerAll'=>'winner takes all','leaderboard'=>'XP / leaderboard: first 1000, second 600, semi-final 350, quarter-final 150'
-]);
+];
+@endphp
+<script>
+const tourUi = @json($tourUi);
 function updateTourSeats(){
     const option = document.querySelector('#tourGameSelect')?.selectedOptions?.[0];
     const max = Number(option?.dataset.max || 4);

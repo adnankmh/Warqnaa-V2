@@ -41,6 +41,7 @@ class BlueAdminContentTest extends TestCase
         $this->get('/game-rules')->assertOk()->assertSee('دليل خاص');
         $this->postJson('/preferences/quick',['lang'=>'en'])->assertOk();
         $this->get('/game-rules')->assertOk()->assertSee('Custom guide')->assertSee('Champions Hand')->assertDontSee('دليل خاص');
+        $this->get('/game-library-pro')->assertOk()->assertSee('Champions Hand')->assertDontSee('/games/domino/rooms');
         $game->refresh();
         $this->assertSame('Main',$game->name['fr']);
         $this->assertSame([51],$game->rules['targets']);
@@ -92,5 +93,36 @@ class BlueAdminContentTest extends TestCase
         $this->actingAs($this->admin(['economy']))->get('/admin/content/tokens?account='.$second->id)
             ->assertOk()->assertSee('sample_transfer')->assertDontSee('other_credit');
         $this->patch('/admin/content/tokens/1',['amount'=>999])->assertNotFound();
+    }
+
+    public function test_registration_does_not_charge_a_changed_fee_and_admin_cannot_change_it_after_entry(): void
+    {
+        $admin = $this->admin(['tournaments']);
+        $cup = Tournament::create(['game_id'=>$this->game()->id,'creator_id'=>$admin->id,
+            'stages'=>1,'seats_per_match'=>2,'status'=>'open','entry_fee'=>100,'prize_pool'=>200]);
+        $player = User::factory()->create();
+        $this->actingAs($player)->withSession(['warqna_locale'=>'en'])
+            ->post('/tournaments/'.$cup->id.'/join',['expected_entry_fee'=>75])
+            ->assertSessionHasErrors(['msg'=>'The entry fee changed. Review the new fee before joining.']);
+        $this->assertDatabaseMissing('wallet_transactions',['user_id'=>$player->id,'type'=>'tournament_entry']);
+        $this->assertSame(0,$cup->entries()->count());
+        $cup->entries()->create(['user_id'=>$player->id,'status'=>'registered']);
+        $this->actingAs($admin)->post('/admin/tournaments/'.$cup->id,[
+            'entry_fee'=>150,'stages'=>1,'seats_per_match'=>2,'prize_pool'=>200,'status'=>'open',
+        ])->assertSessionHasErrors('entry_fee');
+        $this->assertSame(100,(int)$cup->refresh()->entry_fee);
+    }
+
+    public function test_catalog_shows_only_enabled_games_and_validates_player_ranges(): void
+    {
+        $game = $this->game();
+        $this->actingAs($this->admin(['game_rules']))->post('/admin/games/'.$game->id,[
+            'name_ar'=>'هاند','min_players'=>4,'max_players'=>2,
+        ])->assertSessionHasErrors('max_players');
+        $game->update(['active'=>false]);
+        $this->get('/game-library-pro')->assertOk()->assertDontSee('/games/hand/rooms')
+            ->assertSee('/games/hand_partner/rooms')->assertSee('/games/basra/rooms');
+        $this->get('/games')->assertOk();
+        $this->assertFalse((bool)$game->refresh()->active);
     }
 }

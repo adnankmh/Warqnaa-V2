@@ -54,8 +54,10 @@ class TournamentController
         return back()->with('ok','تم إنشاء المسابقة رقم '.$t->id);
     }
 
-    public function join(Tournament $tournament, WalletService $wallet)
+    public function join(Tournament $tournament, WalletService $wallet, Request $request)
     {
+        $data = $request->validate(['expected_entry_fee' => 'sometimes|required|integer|min:0']);
+        $expectedFee = (int) ($data['expected_entry_fee'] ?? $tournament->entry_fee);
         abort_unless(in_array($tournament->status,['open','running'],true),403,'المسابقة ليست مفتوحة للتسجيل');
         $bracketState=(array)($tournament->bracket ?: []);
         abort_if(($bracketState['schema'] ?? null)==='r12_competitive_bracket_v1',403,'تم قفل التسجيل بعد بناء جدول البطولة.');
@@ -95,7 +97,7 @@ class TournamentController
         })->exists();
         abort_if($blockedWithParticipant,403,'لا يمكنك التسجيل في مسابقة تضم لاعباً محظوراً بينكما.');
         try{
-            DB::transaction(function() use($wallet,$tournament,$capacity){
+            DB::transaction(function() use($wallet,$tournament,$capacity,$expectedFee){
                 $locked=Tournament::with('game')->lockForUpdate()->findOrFail($tournament->id);
                 $state=(array)($locked->bracket ?: []);
                 if(!in_array((string)$locked->status,['open','running'],true)) throw new RuntimeException('المسابقة ليست مفتوحة للتسجيل.');
@@ -103,6 +105,11 @@ class TournamentController
                 if($locked->registration_closes_at && now()->gte($locked->registration_closes_at)) throw new RuntimeException('أُغلق التسجيل في هذه البطولة.');
                 if($locked->entries()->where('user_id',auth()->id())->exists()) throw new RuntimeException('أنت مسجل بالفعل.');
                 if($locked->entries()->count()>=$capacity) throw new RuntimeException('اكتمل عدد المشاركين في هذه المنافسة.');
+                if ((int) $locked->entry_fee !== $expectedFee) {
+                    throw new RuntimeException(app()->isLocale('ar')
+                        ? 'تغيّرت رسوم الدخول. راجع الرسوم الجديدة قبل التسجيل.'
+                        : 'The entry fee changed. Review the new fee before joining.');
+                }
                 if((int)$locked->entry_fee>0){
                     $wallet->debit(auth()->user(),(int)$locked->entry_fee,'tournament_entry',['tournament_id'=>$locked->id]);
                     $wallet->creditPrimaryAdminRevenue(auth()->user(),(int)$locked->entry_fee,'tournament_entry_income',['tournament_id'=>$locked->id]);

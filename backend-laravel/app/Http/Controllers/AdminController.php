@@ -310,11 +310,11 @@ class AdminController
         $this->guardPermission('game_rules');
         $data=$r->validate([
             'key'=>'required|string|max:60|unique:games,key','name_ar'=>'required|string|max:120','name_en'=>'nullable|string|max:120',
-            'min_players'=>'required|integer|min:1|max:8','max_players'=>'required|integer|min:1|max:8','partnership'=>'nullable|boolean','active'=>'nullable|boolean',
+            'min_players'=>'required|integer|min:1|max:8','max_players'=>'required|integer|min:1|max:8|gte:min_players','partnership'=>'nullable|boolean','active'=>'nullable|boolean',
             'icon'=>'nullable|string|max:12','family'=>'nullable|string|max:60','engine'=>'nullable|string|max:100','rules_ar'=>'nullable|string|max:10000','rules_en'=>'nullable|string|max:10000'
         ]);
         $rules=['icon'=>$data['icon'] ?? '🃏','family'=>$data['family'] ?? 'cards','engine'=>$data['engine'] ?? 'UniversalSocialGameRules','rules_ar'=>$data['rules_ar'] ?? '','rules_en'=>$data['rules_en'] ?? ''];
-        Game::create(['key'=>$data['key'],'name'=>['ar'=>$data['name_ar'],'en'=>$data['name_en'] ?: $data['name_ar']],'min_players'=>$data['min_players'],'max_players'=>$data['max_players'],'partnership'=>$r->boolean('partnership'),'rules'=>$rules,'active'=>$r->boolean('active')]);
+        Game::create(['key'=>$data['key'],'name'=>['ar'=>$data['name_ar'],'en'=>($data['name_en'] ?? null) ?: $data['name_ar']],'min_players'=>$data['min_players'],'max_players'=>$data['max_players'],'partnership'=>$r->boolean('partnership'),'rules'=>$rules,'active'=>$r->boolean('active')]);
         return back()->with('ok','تمت إضافة لعبة جديدة وتفعيلها حسب اختيارك');
     }
 
@@ -322,7 +322,7 @@ class AdminController
     {
         $this->guardPermission('game_rules');
         $data=$r->validate([
-            'name_ar'=>'required|string|max:120','name_en'=>'nullable|string|max:120','min_players'=>'required|integer|min:1|max:8','max_players'=>'required|integer|min:1|max:8',
+            'name_ar'=>'required|string|max:120','name_en'=>'nullable|string|max:120','min_players'=>'required|integer|min:1|max:8','max_players'=>'required|integer|min:1|max:8|gte:min_players',
             'partnership'=>'nullable|boolean','active'=>'nullable|boolean','icon'=>'nullable|string|max:12','family'=>'nullable|string|max:60','engine'=>'nullable|string|max:100',
             'rules_ar'=>'nullable|string|max:10000','rules_en'=>'nullable|string|max:10000','rules_json'=>'nullable|string|max:20000',
             'xp_no_pasha'=>'nullable|integer|min:0|max:1000','xp_pasha'=>'nullable|integer|min:0|max:2000','exit_penalty'=>'nullable|integer|min:0|max:5000'
@@ -336,12 +336,15 @@ class AdminController
         $rules['icon']=$data['icon'] ?? ($rules['icon'] ?? '🃏');
         $rules['family']=$data['family'] ?? ($rules['family'] ?? 'cards');
         $rules['engine']=$data['engine'] ?? ($rules['engine'] ?? 'UniversalSocialGameRules');
-        $rules['rules_ar']=$data['rules_ar'] ?? '';
-        $rules['rules_en']=$data['rules_en'] ?? '';
+        foreach (['rules_ar','rules_en'] as $field) {
+            if (array_key_exists($field, $data)) {
+                $rules[$field] = $data[$field] ?? '';
+            }
+        }
         $rules['xp_no_pasha']=(int)($data['xp_no_pasha'] ?? SiteSetting::getValue('xp_no_pasha_per_round',10));
         $rules['xp_pasha']=(int)($data['xp_pasha'] ?? SiteSetting::getValue('xp_pasha_per_round',20));
         $rules['exit_penalty']=(int)($data['exit_penalty'] ?? SiteSetting::getValue('exit_penalty_xp',200));
-        $game->update(['name'=>['ar'=>$data['name_ar'],'en'=>$data['name_en'] ?: $data['name_ar']],'min_players'=>$data['min_players'],'max_players'=>$data['max_players'],'partnership'=>$r->boolean('partnership'),'active'=>$r->boolean('active'),'rules'=>$rules]);
+        $game->update(['name'=>array_replace($game->name ?? [], ['ar'=>$data['name_ar'],'en'=>$data['name_en'] ?? $game->name['en'] ?? $data['name_ar']]),'min_players'=>$data['min_players'],'max_players'=>$data['max_players'],'partnership'=>$r->boolean('partnership'),'active'=>$r->boolean('active'),'rules'=>$rules]);
         return back()->with('ok','تم حفظ اللعبة وقوانينها وإعداداتها');
     }
 
@@ -365,7 +368,7 @@ class AdminController
 
     public function updateClub(Club $club, Request $r)
     {
-        $this->guard();
+        $this->guardPermission('clubs');
         $data=$r->validate(['name'=>'required|string|max:120','level'=>'required|integer|min:1|max:99','weekly_points'=>'required|integer|min:0|max:100000000','treasury'=>'required|integer|min:0|max:999999999999']);
         $club->update($data);
         return back()->with('ok','تم تحديث النادي');
@@ -373,14 +376,14 @@ class AdminController
 
     public function deleteClub(Club $club)
     {
-        $this->guard();
+        $this->guardPermission('clubs');
         $club->delete();
         return back()->with('ok','تم حذف النادي');
     }
 
     public function createTournament(Request $r)
     {
-        $this->guard();
+        $this->guardPermission('tournaments');
         $data=$r->validate(['game_id'=>'required|exists:games,id','stages'=>'required|integer|min:1|max:8','seats_per_match'=>'required|integer|min:2|max:8','entry_fee'=>'required|integer|min:0|max:100000000','prize_pool'=>'required|integer|min:0|max:999999999999','status'=>'required|in:open,running,finished,cancelled']);
         $data['creator_id']=auth()->id();
         Tournament::create($data);
@@ -389,15 +392,30 @@ class AdminController
 
     public function updateTournament(Tournament $tournament, Request $r)
     {
-        $this->guard();
+        $this->guardPermission('tournaments');
         $data=$r->validate(['stages'=>'required|integer|min:1|max:8','seats_per_match'=>'required|integer|min:2|max:8','entry_fee'=>'required|integer|min:0|max:100000000','prize_pool'=>'required|integer|min:0|max:999999999999','status'=>'required|in:open,running,finished,cancelled']);
-        $tournament->update($data);
+        \Illuminate\Support\Facades\DB::transaction(function () use ($tournament, $r, $data) {
+            $locked = Tournament::lockForUpdate()->findOrFail($tournament->id);
+            if ((int) $data['entry_fee'] !== (int) $locked->entry_fee
+                && ($locked->status !== 'open' || $locked->entries()->exists())) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'entry_fee' => app()->isLocale('ar')
+                        ? 'يمكن تعديل الرسوم فقط قبل أول تسجيل والمنافسة مفتوحة.'
+                        : 'Fees can only change while open and before the first registration.',
+                ]);
+            }
+            $before = $locked->only(array_keys($data));
+            $locked->update($data);
+            app(\App\Services\Platform\AdminAuditService::class)->record(
+                $r, 'tournament.settings.update', $locked, $before, $locked->only(array_keys($data))
+            );
+        });
         return back()->with('ok','تم تحديث المنافسة');
     }
 
     public function deleteTournament(Tournament $tournament)
     {
-        $this->guard();
+        $this->guardPermission('tournaments');
         $tournament->update(['status'=>'cancelled']);
         return back()->with('ok','تم إلغاء المنافسة');
     }

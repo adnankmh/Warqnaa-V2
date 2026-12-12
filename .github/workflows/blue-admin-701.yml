@@ -33,3 +33,40 @@ jobs:
       - name: Failure details
         if: failure()
         run: tail -n 350 storage/logs/laravel.log | grep -E 'ERROR|Exception' | cut -c1-330 | head -15 || true
+  client:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.0'
+          channel: stable
+          cache: true
+      - name: Flutter game and interface tests
+        working-directory: flutter_app
+        run: |
+          flutter pub get
+          flutter test --reporter expanded
+  inputs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check client release contents
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view warqnaa-blue-1.9.0-701 --json assets --jq '.assets[] | [.name,.size,.digest] | @tsv'
+          gh release download warqnaa-blue-1.9.0-701 -p '*-Complete.zip'
+          python3 - <<'PY'
+          import zipfile, glob
+          with zipfile.ZipFile(glob.glob('*-Complete.zip')[0]) as z:
+              for name in z.namelist():
+                  if name.count('/') <= 1 or '/Source/' in name or name.endswith('.apk'):
+                      print(name)
+                  if name.endswith('/release.json'):
+                      print(z.read(name).decode()[:1100])
+          PY

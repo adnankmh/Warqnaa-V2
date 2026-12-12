@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\{Club, Game, Tournament, WalletTransaction};
 use App\Services\Games\GameCatalog;
+use App\Services\Games\EnsureGameCatalog;
 use App\Services\Platform\AdminAuditService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -23,6 +24,7 @@ class AdminContentController
         $request->validate(['account' => 'nullable|integer|min:1']);
         $query = self::MODELS[$section]::query();
         if ($section === 'games') {
+            EnsureGameCatalog::initialize();
             $query->whereIn('key', GameCatalog::customerKeys())->orderBy('key');
         } else {
             $query->orderByDesc('id');
