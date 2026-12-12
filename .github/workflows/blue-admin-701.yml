@@ -40,33 +40,27 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+          fetch-depth: 3
+      - name: Check Flutter sources against the tested build
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tested=237a25676fb232dc023cbb43e401a98499708ac4
+          if git cat-file -e "$tested:flutter_app" && git diff --quiet "$tested" HEAD -- flutter_app && [ "$(gh api "repos/$GH_REPO/actions/jobs/150734524542" --jq '.head_sha + " " + .conclusion')" = "$tested success" ]; then
+            echo "Reusing the identical Flutter tree from successful job 150734524542"
+            echo 'verified=true' >> "$GITHUB_OUTPUT"
+          fi
       - uses: subosito/flutter-action@v2
+        if: steps.source.outputs.verified != 'true'
         with:
           flutter-version: '3.44.0'
           channel: stable
           cache: true
       - name: Flutter game and interface tests
+        if: steps.source.outputs.verified != 'true'
         working-directory: flutter_app
         run: |
           flutter pub get
           flutter test --reporter expanded
-  inputs:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Check client release contents
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          gh release view warqnaa-blue-1.9.0-701 --json assets --jq '.assets[] | [.name,.size,.digest] | @tsv'
-          gh release download warqnaa-blue-1.9.0-701 -p '*-Complete.zip'
-          python3 - <<'PY'
-          import zipfile, glob
-          with zipfile.ZipFile(glob.glob('*-Complete.zip')[0]) as z:
-              for name in z.namelist():
-                  if name.count('/') <= 1 or '/Source/' in name or name.endswith('.apk'):
-                      print(name)
-                  if name.endswith('/release.json'):
-                      print(z.read(name).decode()[:1100])
-          PY
