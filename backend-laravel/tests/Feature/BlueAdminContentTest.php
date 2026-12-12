@@ -28,6 +28,8 @@ class BlueAdminContentTest extends TestCase
     {
         $editor = $this->admin(['game_rules']);
         $game = $this->game();
+        $this->actingAs($editor)->get('/admin/content/games')->assertOk();
+        $this->assertSame('meld', $game->refresh()->rules['family']);
         $path = '/admin/content/games/'.$game->id;
         $payload = ['revision'=>AdminContentController::revision($game), 'name_ar'=>'هاند الأبطال',
             'name_en'=>'Champions Hand','text_ar'=>'دليل خاص','text_en'=>'Custom guide'];
