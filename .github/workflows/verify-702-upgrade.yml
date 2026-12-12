@@ -1,0 +1,38 @@
+name: Check 701 and 702 Android update compatibility
+on:
+  push:
+    branches: [verify/blue-702-upgrade]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  certificates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - name: Compare signing certificates for the exact APKs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          CHECK_RUN: '49036721446'
+          PRODUCT: 33bcd17850a61afbdcbefe5c13126a2cfed67ad0
+        run: |
+          set -eu
+          test "$(gh api "repos/$GH_REPO/actions/runs/$CHECK_RUN" --jq .head_sha)" = "$PRODUCT"
+          gh release download warqnaa-blue-1.9.0-701-admin1 -p '*.apk'
+          echo '4a0a1f5ea1a2857287fede7b245995997c8dd4e501c15ec31eb9406b36747188  Warqnaa-Blue-1.9.0-701.apk' | sha256sum -c -
+          while [ "$(gh api "repos/$GH_REPO/actions/jobs/150833218362" --jq .status)" != completed ]; do sleep 20; done
+          test "$(gh api "repos/$GH_REPO/actions/jobs/150833218362" --jq .conclusion)" = success
+          gh run download "$CHECK_RUN" -n Blue-702-APK
+          bt=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          for build in 701 702; do
+            apk="Warqnaa-Blue-1.9.0-$build.apk"
+            sha256sum "$apk"
+            "$bt" verify --print-certs "$apk" > "$build.txt"
+            grep 'certificate SHA-256 digest:' "$build.txt" | tee "$build.sha"
+          done
+          if cmp -s 701.sha 702.sha; then
+            echo 'Certificate match: yes' | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'Certificate match: no. Use a separate Android profile or test device to retain 701.' | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
