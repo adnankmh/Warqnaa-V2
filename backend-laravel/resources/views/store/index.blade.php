@@ -36,7 +36,7 @@ foreach($labels as $k=>$v){ if($k!=='inventory' && (($items[$k] ?? collect())->c
   <div>
    <span class="v127-kicker">Warqnaa Store</span>
    <h1>{{ $isAr ? 'متجر ورقنا الفاخر' : 'Warqnaa Premium Store' }}</h1>
-   <p>{{ $isAr ? 'كل فئة منظمة بوضوح مع معاينات حقيقية وأسعار اقتصاد R9.1 الجديد.' : 'Every category is clearly organized with live previews and the new R9.1 economy pricing.' }}</p>
+   <p>{{ $isAr ? 'استكشف المقتنيات وراجع سعر كل عنصر قبل الشراء.' : 'Every category is clearly organized with live previews and the new R9.1 economy pricing.' }}</p>
   </div>
   <div class="store-wallet-v127"><b>🪙 {{ token_display(auth()->user()) }}</b><span>{{ $isAr ? 'رصيدك' : 'Balance' }}</span></div>
  </header>
@@ -47,15 +47,52 @@ foreach($labels as $k=>$v){ if($k!=='inventory' && (($items[$k] ?? collect())->c
  </nav>
 
 
+ @php
+ $deals = collect();
+ foreach ($items as $group=>$products) {
+     if (!isset($labels[$group])) continue;
+     foreach ($products as $product) {
+         $price=$priceQuotes[$product->id] ?? [];
+         if (($price['savings'] ?? 0)>0) $deals->push([$product,$price,$group]);
+     }
+ }
+ $periodNames=$isAr?['daily'=>'يومي','weekly'=>'أسبوعي','monthly'=>'شهري','annual'=>'سنوي','event'=>'خاص']:['daily'=>'Daily','weekly'=>'Weekly','monthly'=>'Monthly','annual'=>'Annual','event'=>'Special'];
+ @endphp
+ @if($deals->isNotEmpty())
+ <style>
+ #blue-deals{background:linear-gradient(115deg,#0a213f,#103c65);color:#ecf6ff;padding:1rem;border:1px solid #3a709a;border-radius:18px;margin:1rem 0;min-width:0}
+ #blue-deals h2{font-size:1.25rem;color:#ffdb94;margin:.35rem 0}
+ #blue-deals .rail{display:flex;gap:.8rem;padding:.5rem 0;overflow:auto;scroll-snap-type:x proximity}
+ #blue-deals article{flex:0 0 min(100%,17rem);box-sizing:border-box;scroll-snap-align:start;display:grid;gap:.45rem;border:1px solid #5685ac;background:#0c2747;padding:.9rem;border-radius:14px;overflow-wrap:anywhere}
+ #blue-deals strong{color:#8af3d7}#blue-deals small{color:#cadeef}
+ #blue-deals button{background:#ffd38a;color:#102747;font-weight:bold;border-radius:10px;padding:.65rem;border:0;cursor:pointer}
+ #blue-deals :focus-visible{outline:3px solid #fff;outline-offset:2px}
+ </style>
+ <section id="blue-deals">
+ <h2>{{ $isAr?'عروض التوكنز':'Token offers' }} · {{ $deals->count() }}</h2>
+ <small>{{ $isAr?'مرتبة حسب التوفير. يُطبَّق أفضل خصم لكل مقتنى.':'Ranked by savings. Each item receives its best discount.' }}</small>
+ <div class="rail">
+ @foreach($deals->sortByDesc(fn($d)=>$d[1]['savings']) as [$product,$price,$group])
+ <article data-deal="{{ $product->id }}">
+  <small>{{ $price['offer_title'][$locale] ?? $price['offer_key'] }} · {{ $periodNames[$price['offer_cadence']] ?? '' }}</small>
+  <b>{{ $product->name[$locale] ?? $product->key }}</b>
+  <span>🪙 {{ number_format($price['price']) }} <del>{{ number_format($price['original_price']) }}</del> <bdi>−{{ $price['discount_percent'] }}%</bdi></span>
+  <strong>{{ $isAr?'التوفير':'Savings' }} {{ number_format($price['savings']) }} {{ $isAr?'توكن':'tokens' }}</strong>
+  @if($price['offer_ends_at'])<small>{{ $isAr?'ينتهي':'Ends' }} <time datetime="{{ $price['offer_ends_at'] }}">{{ $price['offer_ends_at'] }}</time></small>@endif
+  <button type="button" data-group="{{ $group }}">{{ $isAr?'عرض المقتنى':'View item' }}</button>
+ </article>
+ @endforeach
+ </div>
+ </section>
+ @endif
  @if(!empty($commerceOffers) || !empty($commerceCatalog['packages']))
  <section class="pro-card r101-web-commerce" style="margin:14px 0">
-  <div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap"><div><span class="v127-kicker">R10.1 LIVE ECONOMY</span><h2>{{ $isAr?'العروض والشراء الحقيقي':'Offers & real-money store' }}</h2><p>{{ $isAr?'الدفع الحقيقي لا يمنح أي رصيد إلا بعد تحقق الخادم من الإيصال.':'Paid rewards are granted only after server-side receipt verification.' }}</p></div><span class="btn">🔒 {{ $ui['receipt_verified'] }}</span></div>
+  <div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap"><div><span class="v127-kicker">WARQNAA BLUE</span><h2>{{ $isAr?'العروض والشراء الحقيقي':'Offers & real-money store' }}</h2><p>{{ $isAr?'الدفع الحقيقي لا يمنح أي رصيد إلا بعد تحقق الخادم من الإيصال.':'Paid rewards are granted only after server-side receipt verification.' }}</p></div><span class="btn">🔒 {{ $ui['receipt_verified'] }}</span></div>
   <div class="r101-commerce-grid">
    @foreach(($commerceCatalog['packages'] ?? []) as $pack)
     <div class="r101-commerce-stat"><small>{{$pack['badge'] ?? 'PACK'}}</small><b>{{$pack['icon'] ?? '🪙'}} {{number_format($pack['tokens'] ?? 0)}} {{ $isAr?'توكن':'Tokens' }}</b><span>{{($pack['currency'] ?? 'USD')}} {{number_format(($pack['price_minor'] ?? 0)/100,2)}}</span></div>
    @endforeach
   </div>
-  @if(($commerceOffers ?? collect())->isNotEmpty())<div class="r101-offer-list" style="margin-top:12px">@foreach($commerceOffers as $offer)<div class="r101-offer-row"><div><b>{{$offer->title[$locale] ?? $offer->title['en'] ?? $offer->key}}</b><small style="display:block">{{$offer->description[$locale] ?? ''}}</small></div><span class="btn">-{{$offer->discount_percent}}%</span></div>@endforeach</div>@endif
  </section>
  @endif
 
@@ -130,7 +167,7 @@ foreach($labels as $k=>$v){ if($k!=='inventory' && (($items[$k] ?? collect())->c
         $assetUrl=$payload['asset_url'] ?? $payload['table_image'] ?? $payload['card_back_image'] ?? null;
        @endphp
        <form method="post" action="{{ route('store.buy',$item) }}"
-        class="store-product-card-v127 store-card"
+        id="product-{{ $item->id }}" class="store-product-card-v127 store-card"
         data-category="{{$cat}}"
         data-tier="{{$tier}}"
         data-emoji-tier="{{$emojiTier}}"
@@ -235,6 +272,19 @@ foreach($labels as $k=>$v){ if($k!=='inventory' && (($items[$k] ?? collect())->c
  }));
  tierBtns.forEach(btn=>btn.addEventListener('click',()=>{tierBtns.forEach(b=>b.classList.toggle('active',b===btn)); apply();}));
  emojiBtns.forEach(btn=>btn.addEventListener('click',()=>{emojiBtns.forEach(b=>b.classList.toggle('active',b===btn)); apply();}));
+ document.querySelectorAll('#blue-deals article').forEach(deal=>{
+  const time=deal.querySelector('time');
+  if(time) time.textContent=new Date(time.dateTime).toLocaleString(document.documentElement.lang);
+  deal.querySelector('button').addEventListener('click',e=>{
+   const card=document.getElementById('product-'+deal.dataset.deal);
+   if(!card)return;
+   tierBtns.forEach(b=>b.classList.toggle('active',b.dataset.storeTierV127==='all'));
+   emojiBtns.forEach(b=>b.classList.toggle('active',b.dataset.emojiTierV127==='all'));
+   tabs.find(b=>b.dataset.storeTabV127===e.currentTarget.dataset.group)?.click();
+   card.scrollIntoView({block:'center'});
+   card.querySelector('button')?.focus({preventScroll:true});
+  });
+ });
  search?.addEventListener('input',apply);
  apply();
 })();

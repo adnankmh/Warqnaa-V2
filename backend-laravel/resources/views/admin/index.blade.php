@@ -177,26 +177,13 @@ $designerBooleans=['single_activity_lock_enabled'=>'منع اللاعب من ا�
    <div class="r101-danger-note">إعلانات أثناء المباراة = <b>OFF دائمًا</b>. لا يستطيع المدير تفعيلها من هذه الواجهة حتى لا تتأثر تجربة اللعب.</div>
    <button class="primary">حفظ الإعدادات</button>
   </form>
-  <form class="pro-card" method="post" action="{{route('admin.commerce.offer.save')}}">@csrf
-   <h3>إنشاء عرض تجاري</h3>
-   <label>Key<input name="key" value="offer_r101_weekly" required></label>
-   <label>الدورية<select name="cadence"><option value="daily">يومي</option><option value="weekly" selected>أسبوعي</option><option value="monthly">شهري</option><option value="annual">سنوي</option><option value="custom">مخصص</option></select></label>
-   <label>العنوان العربي<input name="title_ar" value="عرض ورقنا الملكي" required></label>
-   <label>English title<input name="title_en" value="Warqnaa Royal Offer" required></label>
-   <label>الوصف العربي<textarea name="description_ar">عرض محدود يتم التحكم به من Live Ops.</textarea></label>
-   <label>English description<textarea name="description_en">A limited offer controlled by Live Ops.</textarea></label>
-   <label>الخصم %<input type="number" name="discount_percent" min="0" max="90" value="25"></label>
-   <label>مفاتيح المقتنيات<textarea name="item_keys" placeholder="table_x, card_y, token_pack"></textarea></label>
-   <label>البداية<input type="datetime-local" name="starts_at"></label><label>النهاية<input type="datetime-local" name="ends_at"></label>
-   <label class="check-row"><input type="checkbox" name="active" value="1" checked> مفعل</label>
-   <button class="primary">حفظ ونشر العرض</button>
-  </form>
+  @if(auth()->user()?->hasAdminPermission('commerce'))
+  <article class="pro-card"><h3>{{ app()->isLocale('ar')?'عروض التوكنز':'Token offers' }}</h3>
+   <p>{{ app()->isLocale('ar')?'اختر المقتنيات وراجع الأسعار قبل نشر العرض أو إيقافه.':'Select items and review prices before publishing or pausing an offer.' }}</p>
+   <a class="btn primary" href="{{ route('admin.commerce.offers') }}">{{ app()->isLocale('ar')?'إدارة العروض':'Manage offers' }}</a>
+  </article>
+  @endif
  </div>
- <div class="pro-card" style="margin-top:14px"><h3>العروض الحالية</h3><div class="r101-offer-list">
-  @forelse($commerceOffers as $offer)
-   <div class="r101-offer-row"><div><b>{{$offer->title['ar'] ?? $offer->key}}</b><small style="display:block">{{$offer->title['en'] ?? ''}} • خصم {{$offer->discount_percent}}% • {{$offer->description['cadence'] ?? 'custom'}}</small></div><form method="post" action="{{route('admin.commerce.offer.delete',$offer)}}" data-confirm="حذف العرض؟">@csrf<button class="danger">حذف</button></form></div>
-  @empty <p class="muted">لا توجد عروض تجارية بعد.</p> @endforelse
- </div></div>
  <div class="pro-card" style="margin-top:14px"><h3>آخر عمليات الشراء/التحقق</h3><div style="overflow:auto"><table><thead><tr><th>ID</th><th>Provider</th><th>Product</th><th>Status</th><th>Currency</th><th>Verified</th></tr></thead><tbody>@forelse($commerceReceipts as $receipt)<tr><td>{{$receipt->id}}</td><td>{{$receipt->provider}}</td><td>{{$receipt->product_id ?: $receipt->package_key}}</td><td>{{$receipt->status}}</td><td>{{$receipt->currency}}</td><td>{{$receipt->verified_at ?: '—'}}</td></tr>@empty<tr><td colspan="6">لا توجد عمليات بعد.</td></tr>@endforelse</tbody></table></div></div>
 </section>
 

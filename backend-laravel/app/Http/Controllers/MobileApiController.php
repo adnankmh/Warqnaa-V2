@@ -94,6 +94,8 @@ class MobileApiController extends Controller
             $item->setAttribute('original_price', $quote['original_price']);
             $item->setAttribute('price', $quote['price']);
             $item->setAttribute('discount_percent', $quote['discount_percent']);
+            $item->setAttribute('savings', $quote['savings']);
+            $item->setAttribute('offer_title', $quote['offer_title']);
             $item->setAttribute('offer_key', $quote['offer_key']);
             $item->setAttribute('offer_ends_at', $quote['offer_ends_at']);
             $item->setAttribute('offer_cadence', $quote['offer_cadence']);

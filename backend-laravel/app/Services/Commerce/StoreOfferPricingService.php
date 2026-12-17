@@ -40,6 +40,11 @@ class StoreOfferPricingService
         $discounted = intdiv($price, 100) * $factor
             + intdiv(($price % 100) * $factor + 99, 100);
 
+        if ($discounted === $price) {
+            $winner = null;
+            $percentage = 0;
+        }
+        $declared = $winner?->description['cadence'] ?? null;
         $hours = $winner?->starts_at && $winner?->ends_at
             ? $winner->starts_at->diffInHours($winner->ends_at, true) : null;
         return [
@@ -47,10 +52,14 @@ class StoreOfferPricingService
             'original_price' => $price,
             'discount_percent' => $percentage,
             'offer_key' => $winner?->key,
+            'offer_title' => $winner?->title,
+            'savings' => $price - $discounted,
             'offer_id' => $winner?->id,
             'offer_ends_at' => $winner?->ends_at?->toIso8601String(),
             'offer_cadence' => match (true) {
                 $winner === null => null,
+                in_array($declared, ['daily','weekly','monthly','annual'], true) => $declared,
+                $declared === 'custom' => 'event',
                 $hours === null => 'event',
                 $hours <= 24 => 'daily',
                 $hours <= 168 => 'weekly',
@@ -71,7 +80,7 @@ class StoreOfferPricingService
     }
 
     /** @return Collection<int,StoreOffer> */
-    private function activeOffers(CarbonInterface $at): Collection
+    public function activeOffers(CarbonInterface $at): Collection
     {
         return StoreOffer::query()
             ->where('active', true)
@@ -79,7 +88,7 @@ class StoreOfferPricingService
                 $query->whereNull('starts_at')->orWhere('starts_at', '<=', $at);
             })
             ->where(function ($query) use ($at) {
-                $query->whereNull('ends_at')->orWhere('ends_at', '>=', $at);
+                $query->whereNull('ends_at')->orWhere('ends_at', '>', $at);
             })
             ->orderByDesc('discount_percent')->orderBy('id')->get();
     }

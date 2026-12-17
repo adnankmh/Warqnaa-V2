@@ -141,6 +141,8 @@ Route::middleware('auth')->group(function(){
     Route::post('/store-items/{item}/delete',[AdminController::class,'deleteStoreItem'])->name('admin.store.delete');
     Route::post('/store-items/{item}/purge',[AdminController::class,'purgeStoreItem'])->name('admin.store.purge');
     Route::post('/commerce/settings',[CommerceAdminController::class,'saveSettings'])->name('admin.commerce.settings');
+    Route::get('/commerce/offers',[CommerceAdminController::class,'offers'])->name('admin.commerce.offers');
+    Route::post('/commerce/offers/{offer}/toggle',[CommerceAdminController::class,'toggleOffer'])->name('admin.commerce.offer.toggle');
     Route::post('/commerce/offers',[CommerceAdminController::class,'saveOffer'])->name('admin.commerce.offer.save');
     Route::post('/commerce/offers/{offer}/delete',[CommerceAdminController::class,'deleteOffer'])->name('admin.commerce.offer.delete');
     Route::post('/social-world/settings',[AdminSocialWorldController::class,'updateSettings'])->name('admin.social-world.settings');
