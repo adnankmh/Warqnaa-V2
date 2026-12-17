@@ -51,6 +51,17 @@
     <link rel="stylesheet" href="{{ asset('assets/css/r43-reference-screens.css') }}?v=43">
 @if(request()->routeIs('admin.commerce.offers','store'))
 <style>
+@media(min-width:1150px){
+ html body.warqna-b304 div.topbar {
+  position:relative!important;inset:auto!important;box-sizing:border-box!important;
+  width:calc(100% - 28px)!important;max-height:none!important;margin:10px auto!important;
+  flex-direction:row!important;flex-wrap:wrap!important;align-items:center!important;
+  overflow:visible!important
+ }
+ html body.warqna-b304 main.page,html body.warqna-b304 .userbar {
+  box-sizing:border-box!important;width:calc(100% - 28px)!important;margin:12px auto!important
+ }
+}
 /* Keep the chat accessible below the catalog and leave room for the picker on narrow screens. */
 html body #chatDock.chat-dock.chat-expanded {
  position:relative!important;inset:auto!important;transform:none!important;margin:1rem auto 6rem!important;
