@@ -49,6 +49,19 @@
     <link rel="stylesheet" href="{{ asset('assets/css/r6-1-world-class.css') }}?v=640">
     <link rel="stylesheet" href="{{ asset('assets/css/r48-approved-art.css') }}?v=52">
     <link rel="stylesheet" href="{{ asset('assets/css/r43-reference-screens.css') }}?v=43">
+@if(request()->routeIs('admin.commerce.offers','store'))
+<style>
+/* Keep the chat accessible below the catalog and leave room for the picker on narrow screens. */
+html body #chatDock.chat-dock.chat-expanded {
+ position:relative!important;inset:auto!important;transform:none!important;margin:1rem auto 6rem!important;
+ max-width:min(96vw,34rem)!important;z-index:1!important
+}
+@media(max-width:900px){
+ html body nav.mobile-bottom-nav{position:relative!important;inset:auto!important;transform:none!important;margin:1rem auto!important}
+ html{scroll-padding-block:4rem 5rem}
+}
+</style>
+@endif
 </head>
 @php
     $english = app()->getLocale() === 'en';
@@ -285,7 +298,7 @@ if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.se
 <script>
 async function chooseSiteLanguage(lang) {
     document.getElementById('languagePanel').close();
-    @if(request()->routeIs('admin.content','games','games.library.pro','game.rules','tournaments','clubs'))
+    @if(request()->routeIs('admin.content','admin.commerce.offers','store','games','games.library.pro','game.rules','tournaments','clubs'))
     const response = await fetch(window.PREF_URL, {
         method: 'POST',
         headers: {'Content-Type':'application/json', 'Accept':'application/json', 'X-CSRF-TOKEN':window.CSRF},
