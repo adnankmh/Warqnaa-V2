@@ -7,8 +7,8 @@ permissions:
   actions: read
 env:
   CLIENT: 01cb2d89a2fe4827e6ba46883cb202ddf37ec2a7
-  SERVER_RUN: '50140158245'
-  PRODUCT: 598d897b04e2ec105fe5c85294496e0ea928abbd
+  SERVER_RUN: '50140783805'
+  PRODUCT: 598ff3c2d6d92f4c37d014dbfdd15fc6ec90f05e
   CHECK_RUN: '50139627106'
   GH_REPO: ${{ github.repository }}
   TAG: warqnaa-blue-1.9.0-703
