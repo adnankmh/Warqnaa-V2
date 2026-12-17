@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'release' => '1.9.0+702',
+    'release' => '1.9.0+703',
     'contract' => 'r14_3_ci_engine_security_v1',
     'locales' => ['ar', 'en'],
     'future_locales' => ['de', 'tr', 'fr', 'es'],

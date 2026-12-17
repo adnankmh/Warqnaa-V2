@@ -55,6 +55,7 @@ part 'r48_approved_art.dart';
 part 'b307_visual_revolution.dart';
 part 'r35_reference_world.dart';
 part 'r702_catalog.dart';
+part 'r703_offers.dart';
 part 'r56_blue_quickplay_hub.dart';
 part 'r52_playability.dart';
 part 'r53_prize_opening.dart';
@@ -4228,12 +4229,14 @@ class _StorePageState extends State<StorePage> {
           ],
         ),
         const SizedBox(height: 8),
+        if (widget.controller.serverConnected && category != 'inventory')
+          BlueDealSpotlight(controller: widget.controller, products: visible),
         R35StoreTreasureStrip(controller: widget.controller),
         const SizedBox(height: 10),
         if(widget.controller.serverConnected && (offerFilterR36 != 'all' || widget.controller.serverStoreR36.keys.any((key) => widget.controller.storeDiscountR36(key)>0)))
           Wrap(spacing:8,runSpacing:8,children:[
             for(final entry in <(String,String)>[('all',ar?'كل المقتنيات':'All items'),('daily',ar?'العروض اليومية':'Daily offers'),('weekly',ar?'العروض الأسبوعية':'Weekly offers'),
-              ('monthly',ar?'العروض الشهرية':'Monthly offers'),('event',ar?'عروض خاصة':'Special offers')])
+              ('monthly',ar?'العروض الشهرية':'Monthly offers'),('annual',ar?'العروض السنوية':'Annual offers'),('event',ar?'عروض خاصة':'Special offers')])
               ChoiceChip(key:ValueKey('r36-offer-filter-${entry.$1}'),label:Text(entry.$2),selected:offerFilterR36==entry.$1,
                 onSelected:(_)=>setState(()=>offerFilterR36=entry.$1)),
           ]),
@@ -10870,6 +10873,7 @@ class _StorePreviewContentV183 extends StatelessWidget {
   final StoreProduct product;
   const _StorePreviewContentV183({required this.controller, required this.product});
 
+  bool get ar => controller.localeCode == 'ar';
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -10881,36 +10885,24 @@ class _StorePreviewContentV183 extends StatelessWidget {
       Text(controller.descriptionFor(product), textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.55)),
       const SizedBox(height: 12),
       Row(children: [
-        Expanded(child: _StoreFact(icon: '🪙', label: 'السعر', value: formatNumber(controller.priceFor(product)))),
+        Expanded(child: _StoreFact(icon: '🪙', label: (ar ? 'السعر' : 'Price'), value: formatNumber(controller.priceFor(product)))),
         const SizedBox(width: 8),
-        Expanded(child: _StoreFact(icon: '🛡️', label: 'الحالة', value: controller.isOwnedActiveV176(product.id) && !product.reusable ? 'مملوك' : product.reusable ? 'قابل للتجديد' : 'متاح')),
+        Expanded(child: _StoreFact(icon: '🛡️', label: (ar ? 'الحالة' : 'Status'), value: controller.isOwnedActiveV176(product.id) && !product.reusable ? (ar ? 'مملوك' : 'Owned') : product.reusable ? (ar ? 'قابل للتجديد' : 'Renewable') : (ar ? 'متاح' : 'Available'))),
         const SizedBox(width: 8),
-        Expanded(child: _StoreFact(icon: '⭐', label: 'الفئة', value: product.tierLabel(controller.localeCode))),
+        Expanded(child: _StoreFact(icon: '⭐', label: (ar ? 'الفئة' : 'Tier'), value: product.tierLabel(controller.localeCode))),
       ]),
       if (controller.storeDiscountR36(product.id) > 0)
-        Builder(builder: (context) {
-          final row = controller.storeRowR36(product.id);
-          final end = DateTime.tryParse(row?['offer_ends_at']?.toString() ?? '')?.toLocal();
-          final ar = controller.localeCode == 'ar';
-          final label = ar ? 'خصم' : 'Discount';
-          final expires = ar ? 'ينتهي بالتوقيت المحلي' : 'Ends in local time';
-          final date = end == null ? '' : ' · $expires \u2066${end.toString().substring(0, 16)}\u2069';
-          return Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: Text('$label ${controller.storeDiscountR36(product.id)}%$date',
-              textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold)),
-          );
-        }),
+        BlueOfferReceipt(controller: controller, product: product),
       if (product.category == 'boost') ...[
         const SizedBox(height: 8),
-        _StoreFact(icon: '🚀', label: 'التفعيل', value: '×${product.multiplier} لمدة 24 ساعة • صلاحية المخزون ${boosterValidityDaysV183(product.id)} أيام'),
+        _StoreFact(icon: '🚀', label: (ar ? 'التفعيل' : 'Activation'), value: (ar ? '×${product.multiplier} لمدة 24 ساعة • صلاحية المخزون ${boosterValidityDaysV183(product.id)} أيام' : '×${product.multiplier} for 24h • Valid for ${boosterValidityDaysV183(product.id)} days')),
       ] else if (controller.productDurationLabelV176(product) != null) ...[
         const SizedBox(height: 8),
-        _StoreFact(icon: '⏳', label: 'المدة', value: controller.productDurationLabelV176(product)!),
+        _StoreFact(icon: '⏳', label: (ar ? 'المدة' : 'Duration'), value: controller.productDurationLabelV176(product)!),
       ],
       if (controller.expiryForProductV176(product.id) != null) ...[
         const SizedBox(height: 8),
-        _StoreFact(icon: '⌛', label: 'الصلاحية', value: controller.remainingForProductV176(product.id)),
+        _StoreFact(icon: '⌛', label: (ar ? 'الصلاحية' : 'Expires'), value: controller.remainingForProductV176(product.id)),
       ],
       const SizedBox(height: 13),
       FilledButton.icon(
@@ -10919,18 +10911,31 @@ class _StorePreviewContentV183 extends StatelessWidget {
                 final ok=await controller.activateOwnedProductR36(product);
                 if(!context.mounted)return;
                 if(ok)Navigator.pop(context);
-                showToast(context,ok?'تم تفعيل ${controller.nameFor(product)}.':controller.lastStoreError ?? 'تعذر التفعيل.');
+                showToast(context,ok?(ar ? 'تم تفعيل ${controller.nameFor(product)}.' : 'Activated ${controller.nameFor(product)}.'):controller.lastStoreError ?? (ar ? 'تعذر التفعيل.' : 'Activation failed.'));
               }
             : () async {
                 final confirmedPrice = controller.priceFor(product);
+                if (controller.coins < BigInt.from(confirmedPrice)) {
+                  final missing = formatNumber(BigInt.from(confirmedPrice) - controller.coins);
+                  showToast(context, ar ? 'ينقصك $missing توكن لإتمام الشراء.' : 'You need $missing more tokens.');
+                  return;
+                }
                 final confirmed = await showDialog<bool>(
                   context: context,
                   builder: (dialogContext) => AlertDialog(
-                    title: const Text('تأكيد الشراء'),
-                    content: Text('هل أنت متأكد أنك تريد شراء ${controller.nameFor(product)} مقابل ${formatNumber(confirmedPrice)} توكن؟\n\nلن يتم الخصم إلا بعد التأكيد.'),
+                    title: Text(ar ? 'تأكيد الشراء' : 'Confirm purchase'),
+                    scrollable: true,
+                    content: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Text(ar ? 'شراء ${controller.nameFor(product)} مقابل ${formatNumber(confirmedPrice)} توكن؟'
+                          : 'Buy ${controller.nameFor(product)} for ${formatNumber(confirmedPrice)} tokens?'),
+                      BlueOfferReceipt(controller: controller, product: product),
+                      const SizedBox(height: 12),
+                      Text(ar ? 'الرصيد بعد الشراء' : 'Balance after purchase'),
+                      Text(formatNumber(controller.coins - BigInt.from(confirmedPrice)), style: const TextStyle(fontWeight: FontWeight.bold)),
+                    ]),
                     actions: [
-                      TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('إلغاء')),
-                      FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('نعم، شراء')),
+                      TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(ar ? 'إلغاء' : 'Cancel')),
+                      FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(ar ? 'نعم، شراء' : 'Buy now')),
                     ],
                   ),
                 );
@@ -10938,10 +10943,10 @@ class _StorePreviewContentV183 extends StatelessWidget {
                 final ok = await controller.buy(product, confirmedPrice: confirmedPrice);
                 if (!context.mounted) return;
                 Navigator.pop(context);
-                showToast(context, ok ? (product.category == 'boost' ? 'تمت إضافة معزز النقاط إلى المخزون. فعّله قبل انتهاء صلاحيته.' : 'تم الشراء وإضافة العنصر إلى مقتنياتك.') : (controller.lastStoreError ?? 'تعذر الشراء.'));
+                showToast(context, ok ? (product.category == 'boost' ? (ar ? 'تمت إضافة معزز النقاط إلى المخزون. فعّله قبل انتهاء صلاحيته.' : 'Booster added. Activate it before expiry.') : (ar ? 'تم الشراء وإضافة العنصر إلى مقتنياتك.' : 'Purchase complete. Check your inventory.')) : (controller.lastStoreError ?? (ar ? 'تعذر الشراء.' : 'Purchase failed.')));
               },
         icon: Icon(controller.isOwnedActiveV176(product.id) && !product.reusable ? Icons.play_arrow_rounded : Icons.shopping_bag_outlined),
-        label: Text(controller.isOwnedActiveV176(product.id) && !product.reusable ? 'تفعيل العنصر' : '${L.t(controller.localeCode, 'buy')} • ${formatNumber(controller.priceFor(product))} 🪙'),
+        label: Text(controller.isOwnedActiveV176(product.id) && !product.reusable ? (ar ? 'تفعيل العنصر' : 'Activate item') : '${L.t(controller.localeCode, 'buy')} • ${formatNumber(controller.priceFor(product))} 🪙'),
         style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
       ),
     ],

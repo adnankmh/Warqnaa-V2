@@ -33,7 +33,7 @@ class PlatformHealthService
             'status' => $ok ? 'ready' : 'degraded',
             'correlation_id' => $correlationId,
             'version' => config('warqna.version', '1.9.0'),
-            'build' => (int) config('warqna.build', 702),
+            'build' => (int) config('warqna.build', 703),
             'environment' => app()->environment(),
             'database_connected' => $databaseConnected,
             'cache_connected' => $cacheConnected,

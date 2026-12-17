@@ -1,0 +1,15 @@
+{
+  "version": "1.9.0",
+  "build": 703,
+  "full": "1.9.0+703",
+  "release": "v703",
+  "display_release": "R7",
+  "name": "Warqnaa — Runtime Verification & Delivery",
+  "baseline": "1.9.0+702",
+  "baseline_commit": "33bcd17850a61afbdcbefe5c13126a2cfed67ad0",
+  "scope": [
+    "Offer scheduling, preview and audit",
+    "Localized checkout and token savings",
+    "Android and web distribution"
+  ]
+}
