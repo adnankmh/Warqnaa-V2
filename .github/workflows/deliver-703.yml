@@ -13,6 +13,20 @@ env:
   GH_REPO: ${{ github.repository }}
   TAG: warqnaa-blue-1.9.0-703
 jobs:
+  superseded:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: write
+    steps:
+      - name: Stop only the superseded offer fixture if still waiting on test file IO
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prior="repos/$GH_REPO/actions/runs/50141862580"
+          if [ "$(gh api "$prior" --jq '.head_sha + " " + .status')" = "8ab3f6c8fde66684490e62bf0f233fca0da65ab9 in_progress" ] && gh api "$prior/jobs" --jq '.jobs[].steps[] | select(.status=="in_progress") | .name' | grep -q '^Render the authenticated Laravel catalog in Flutter$'; then
+            gh api -X POST "$prior/cancel"
+          fi
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -82,6 +96,7 @@ jobs:
           channel: stable
           cache: true
       - name: Render the authenticated Laravel catalog in Flutter
+        timeout-minutes: 5
         working-directory: product/flutter_app
         run: |
           cp ../../packaging/tools/catalog_bridge_test.dart test/

@@ -18,10 +18,10 @@ void main() {
   setUpAll(() async {
     expect(await controller.refreshPlayerCatalog(),isTrue);
     expect(controller.visibleGames.length,12);
-  });
-  testWidgets('Real offer price in Arabic and English', (tester) async {
     final body = await ResponseApi().bootstrap();
     controller.syncServerStoreR36(body['store']);
+  });
+  testWidgets('Real offer price in Arabic and English', (tester) async {
     final item = controller.storeProductsR36.single;
     expect(controller.priceFor(item),751);
     expect(blueSavings(controller,item),250);
