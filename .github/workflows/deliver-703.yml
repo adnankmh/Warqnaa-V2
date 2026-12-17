@@ -1,0 +1,169 @@
+name: Warqnaa Blue 703 · Browser, Flutter and distribution
+on:
+  push:
+    branches: [delivery/blue-703-play]
+permissions:
+  contents: read
+  actions: read
+env:
+  CLIENT: 01cb2d89a2fe4827e6ba46883cb202ddf37ec2a7
+  SERVER_RUN: '50140158245'
+  PRODUCT: 598d897b04e2ec105fe5c85294496e0ea928abbd
+  CHECK_RUN: '50139627106'
+  GH_REPO: ${{ github.repository }}
+  TAG: warqnaa-blue-1.9.0-703
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: packaging
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          path: product
+          ref: ${{ env.PRODUCT }}
+          persist-credentials: false
+      - name: Rebuild clean source installer
+        run: python3 product/tools/package_release.py --output-dir "$RUNNER_TEMP/updated"
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, sqlite3, pdo_sqlite, bcmath, intl, gd, zip
+          coverage: none
+      - name: Prepare local browser fixture
+        working-directory: product/backend-laravel
+        run: |
+          mkdir -p storage/framework/{cache/data,sessions,views} bootstrap/cache storage/logs
+          cp .env.example .env
+          touch database/database.sqlite
+          composer install --no-interaction --prefer-dist --no-progress
+          php artisan key:generate
+          php artisan migrate --force
+          python3 -m pip install --quiet playwright
+      - name: Verify editor and player in Chrome
+        working-directory: product/backend-laravel
+        run: |
+          set -eu
+          export FIXTURE_PASSWORD="$(openssl rand -hex 20)"
+          php <<'PHP'
+          <?php
+          use App\Models\{User,Club,Tournament,Game,WalletTransaction};
+          require 'vendor/autoload.php';
+          $app = require 'bootstrap/app.php';
+          $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+          $editor = User::factory()->create(['username'=>'BlueEditor','password'=>bcrypt(getenv('FIXTURE_PASSWORD')),'is_admin'=>true,'admin_permissions'=>['game_rules'=>true,'competitive'=>true,'clubs'=>true,'economy'=>true,'commerce'=>true]]);
+          $player = User::factory()->create(['username'=>'BluePlayer','password'=>bcrypt(getenv('FIXTURE_PASSWORD'))]);
+          file_put_contents(getenv('RUNNER_TEMP').'/player-token', $player->createToken('browser-test')->plainTextToken);
+          App\Models\Wallet::updateOrCreate(['user_id'=>$player->id],['tokens'=>2000,'gems'=>0]);
+          App\Models\Profile::updateOrCreate(['user_id'=>$player->id],['display_name'=>'Blue Player','country_code'=>'PS','country_name'=>'Palestine']);
+          App\Models\StoreItem::create(['key'=>'wave703','name'=>['ar'=>'غلاف الموج الأزرق','en'=>'Blue Wave Cover'],'category'=>'profile_cover','price'=>1001,'active'=>true,'payload'=>['cover'=>'wave703','r91_price_normalized'=>true,'r91_base_price'=>1001]]);
+          App\Services\Games\EnsureGameCatalog::initialize();
+          Club::create(['owner_id'=>$player->id,'name'=>'Blue Waves','visibility'=>'request','description'=>'Weekly Hand and Tarneeb tables']);
+          Tournament::create(['game_id'=>Game::where('key','hand')->firstOrFail()->id,'creator_id'=>$editor->id,'name'=>['ar'=>'كأس البحر','en'=>'Sea Cup'],'description'=>['ar'=>'منافسة الهاند الأسبوعية','en'=>'Weekly Hand tournament'],'status'=>'open','entry_fee'=>100,'prize_pool'=>2400]);
+          WalletTransaction::create(['type'=>'tournament_entry','user_id'=>$player->id,'amount'=>-100]);
+          PHP
+          php artisan serve --host=127.0.0.1 --port=8007 > "$RUNNER_TEMP/server.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" || true' EXIT
+          curl -fsS --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8007/login -o /dev/null
+          python3 ../../packaging/tools/verify_blue_admin.py
+      - name: Inspect rendering failures
+        if: failure()
+        working-directory: product/backend-laravel
+        run: |
+          tail -n 15 "$RUNNER_TEMP/server.log" || true
+          grep 'ERROR' storage/logs/laravel.log | cut -c1-260 | tail -5 || true
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.0'
+          channel: stable
+          cache: true
+      - name: Render the authenticated Laravel catalog in Flutter
+        working-directory: product/flutter_app
+        run: |
+          cp ../../packaging/tools/catalog_bridge_test.dart test/
+          flutter pub get
+          BLUE_FIXTURE="$RUNNER_TEMP/games.json" flutter test test/catalog_bridge_test.dart --reporter expanded
+      - name: Assemble verified release files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh run watch "$CHECK_RUN" --exit-status --interval 20
+          result=$(gh api "repos/$GH_REPO/actions/runs/$CHECK_RUN" --jq '.head_sha + " " + .conclusion')
+          test "$result" = "$CLIENT success"
+          gh run watch "$SERVER_RUN" --exit-status --interval 20
+          result=$(gh api "repos/$GH_REPO/actions/runs/$SERVER_RUN" --jq '.head_sha + " " + .conclusion')
+          test "$result" = "$PRODUCT success"
+          gh api "repos/$GH_REPO/compare/$CLIENT...$PRODUCT" > "$RUNNER_TEMP/changes.json"
+          python3 - "$RUNNER_TEMP/changes.json" <<'PY'
+          import json, sys
+          diff = json.load(open(sys.argv[1]))
+          assert diff['status']=='ahead' and 0<len(diff['files'])<300
+          for f in diff['files']:
+              assert f['status'] in ['modified','added']
+              assert f['filename'].startswith('backend-laravel/') or f['filename']=='.github/workflows/offers-server.yml', f
+          PY
+          gh run download "$CHECK_RUN" -n Blue-703-APK -D "$RUNNER_TEMP/apk"
+          gh run download "$CHECK_RUN" -n Blue-703-Web -D "$RUNNER_TEMP/web"
+          gh run download "$CHECK_RUN" -n Blue-703-Screens -D "$RUNNER_TEMP/device"
+          python3 packaging/tools/assemble_703.py
+          cd "$RUNNER_TEMP/downloads"
+          sha256sum --check SHA256SUMS.txt
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$signer" verify --verbose ./*.apk
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Blue-703-Distribution
+          path: ${{ runner.temp }}/downloads/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 3
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          name: Blue-703-Distribution
+          path: downloads
+      - name: Verify digests and publish the 703 prerelease
+        working-directory: downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          sha256sum --check SHA256SUMS.txt
+          cat > "$RUNNER_TEMP/notes.txt" <<'NOTES'
+          ورقنا بلو • البناء 703
+
+          إدارة عروض التوكنز في /admin/commerce/offers مع تحديد المدة ومعاينة السعر وإيقاف العرض واستئنافه باللغتين. يعرض المتجر التوفير ووقت الانتهاء، ويعرض التطبيق الرصيد المتوقع قبل الشراء.
+          تضم الحزمة الكاملة التطبيق والموقع ومصدر Laravel وFlutter ومثبّت ويندوز ولقطات تشغيل. اختُبرت المزامنة ببيانات خادم مؤقت، ويحتاج الاستخدام المتصل نشر الخادم وضبط عنوانه. التطبيق بتوقيع تجريبي.
+          NOTES
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --target "$PRODUCT" --draft --prerelease --latest=false --title 'Warqnaa Blue 1.9.0 (703) · Store offers' --notes-file "$RUNNER_TEMP/notes.txt"
+          fi
+          if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true ]; then
+            gh release upload "$TAG" ./*.apk ./*.zip SHA256SUMS.txt --clobber
+          fi
+          gh release view "$TAG" --json assets > "$RUNNER_TEMP/assets.json"
+          python3 - "$RUNNER_TEMP/assets.json" <<'PY'
+          import hashlib, json, sys
+          from pathlib import Path
+          assets = {row['name']:row for row in json.load(open(sys.argv[1]))['assets']}
+          for path in Path('.').iterdir():
+              asset = assets[path.name]
+              assert asset['size'] == path.stat().st_size
+              assert asset['digest'] == 'sha256:' + hashlib.sha256(path.read_bytes()).hexdigest()
+          PY
+          if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true ]; then
+            gh release edit "$TAG" --draft=false --prerelease --latest=false
+          fi
+          gh release view "$TAG" --json url,isDraft,assets --jq '.url, .isDraft, (.assets[] | [.name,.size,.url] | @tsv)'
